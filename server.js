@@ -417,7 +417,7 @@ const worker2Promise = runWorker(
     seenQuestions
 );
 
-await new Promise(resolve => setTimeout(resolve, 33000));
+await new Promise(resolve => setTimeout(resolve, 38500));
 
 const worker3Promise = runWorker(
     WORKERS[2],
