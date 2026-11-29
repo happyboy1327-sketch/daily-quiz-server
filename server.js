@@ -17,20 +17,20 @@ const WORKERS = [
     {
         id: 1,
         name: 'WORKER-1',
-        model: 'gemma-4-26b-a4b-it',
-        apiKey: process.env.GEMINI_API_KEY
+        model: 'gemma-4-31b-it',
+        apiKey: process.env.GEMINI_API_KEY_2
     },
     {
         id: 2,
         name: 'WORKER-2',
-        model: 'gemma-4-31b-it',
-        apiKey: process.env.GEMINI_API_KEY_2
+        model: 'gemma-4-26b-a4b-it',
+        apiKey: process.env.GEMINI_API_KEY
     },
     {   
        id: 3,
        name: 'WORKER-3',
-       model: 'gemma-4-26b-a4b-it',
-       apiKey: process.env.GEMINI_API_KEY
+       model: 'gemma-4-31b-it',
+       apiKey: process.env.GEMINI_API_KEY_2
     }
 ];
 
@@ -417,7 +417,7 @@ const worker2Promise = runWorker(
     seenQuestions
 );
 
-await new Promise(resolve => setTimeout(resolve, 11000));
+await new Promise(resolve => setTimeout(resolve, 33000));
 
 const worker3Promise = runWorker(
     WORKERS[2],
