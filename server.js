@@ -25,6 +25,12 @@ const WORKERS = [
         name: 'WORKER-2',
         model: 'gemma-4-31b-it',
         apiKey: process.env.GEMINI_API_KEY_2
+    },
+    {   
+       id: 3,
+       name: 'WORKER-3',
+       model: 'gemma-4-26b-a4b-it',
+       apiKey: process.env.GEMINI_API_KEY
     }
 ];
 
@@ -381,15 +387,11 @@ app.post('/api/quiz', async (req, res) => {
         // 워커별 작업 분배
         // ----------------------------------
 
-        const workerTasks = [
-            [],
-            []
-        ];
+        const workerTasks = WORKERS.map(() => []);
 
         shuffledTopics.forEach((topic, index) => {
-            workerTasks[index % 2].push(topic);
+           workerTasks[index % WORKERS.length].push(topic);
         });
-
         console.log('\n================================');
         console.log('[병렬 퀴즈 생성 시작]');
         console.log('================================');
@@ -415,10 +417,20 @@ const worker2Promise = runWorker(
     seenQuestions
 );
 
+await new Promise(resolve => setTimeout(resolve, 11000));
+
+const worker3Promise = runWorker(
+    WORKERS[2],
+    workerTasks[2],
+    seenQuestions
+);
+
+
 // 두 워커 모두 완료될 때까지 대기
 const workerResults = await Promise.all([
     worker1Promise,
-    worker2Promise
+    worker2Promise,
+    worker3Promise
 ]);
 
         // ----------------------------------
