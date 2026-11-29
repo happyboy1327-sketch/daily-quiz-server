@@ -313,7 +313,7 @@ async function runWorker(worker, topics, seenQuestions) {
             worker
         );
 
-        await new Promise(r => setTimeout(r, 5500));
+        await new Promise(r => setTimeout(r, 6600));
 
         if (result !== null) {
             successfulResults.push(result);
@@ -406,7 +406,7 @@ const worker1Promise = runWorker(
 );
 
 // WORKER-1 시작 후 22초 대기
-await new Promise(resolve => setTimeout(resolve, 22000));
+await new Promise(resolve => setTimeout(resolve, 21000));
 
 // WORKER-2 시작
 const worker2Promise = runWorker(
