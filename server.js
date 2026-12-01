@@ -407,8 +407,8 @@ const worker1Promise = runWorker(
     seenQuestions
 );
 
-// WORKER-1 시작 후 22초 대기
-await new Promise(resolve => setTimeout(resolve, 21000));
+// WORKER-1 시작 후 21초 대기
+await new Promise(resolve => setTimeout(resolve, 21600));
 
 // WORKER-2 시작
 const worker2Promise = runWorker(
@@ -417,22 +417,52 @@ const worker2Promise = runWorker(
     seenQuestions
 );
 
-await new Promise(resolve => setTimeout(resolve, 38500));
+let worker3Promise = null;
+const startWorker3Once = () => {
+    if (!worker3Promise) {
+        worker3Promise = runWorker(
+            WORKERS[2],
+            workerTasks[2],
+            seenQuestions
+        );
+    }
+    return worker3Promise;
+};
 
-const worker3Promise = runWorker(
-    WORKERS[2],
-    workerTasks[2],
-    seenQuestions
-);
+const hasFailed = (results, expectedCount) =>
+    !Array.isArray(results) || results.length < expectedCount;
 
+// 워커1 실패 시 워커3 먼저 실행
+worker1Promise
+    .then((results) => {
+        if (hasFailed(results, workerTasks[0].length)) {
+            startWorker3Once();
+        }
+    })
+    .catch(() => startWorker3Once());
 
-// 두 워커 모두 완료될 때까지 대기
+// 워커2 실패 시 워커3 먼저 실행
+worker2Promise
+    .then((results) => {
+        if (hasFailed(results, workerTasks[1].length)) {
+            startWorker3Once();
+        }
+    })
+    .catch(() => startWorker3Once());
+
+// 워커2가 끝나면(성공 시 워커3 실행, 실패 시 이미 위에서 실행됨)
+try {
+    await worker2Promise;
+    startWorker3Once();
+} catch {
+    // 중복 실행 방지
+}
+
 const workerResults = await Promise.all([
     worker1Promise,
     worker2Promise,
     worker3Promise
 ]);
-
         // ----------------------------------
         // 결과 통합
         // ----------------------------------
