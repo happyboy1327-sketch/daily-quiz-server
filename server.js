@@ -157,12 +157,10 @@ console.error('[GEMINI API DEBUG]', {
 // 5. 개별 퀴즈 생성
 // ==========================================
 
-async function generateSingleQuiz(topic, seenQuestions, worker) {
-
+async function generateSingleQuiz(topic, seenQuestions, worker, onFailure) {
     if (!worker.apiKey) {
-        console.error(
-            `[${worker.name}] API 키 미설정`
-        );
+        console.error(`[${worker.name}] API 키 미설정`);
+        onFailure?.();
         return null;
     }
 
@@ -172,9 +170,7 @@ async function generateSingleQuiz(topic, seenQuestions, worker) {
     try {
         const payload = createQuizPayload(topic, seenQuestions);
 
-        console.log(
-            `\n[${worker.name}] 주제: ${topic} 생성 중...`
-        );
+        console.log(`\n[${worker.name}] 주제: ${topic} 생성 중...`);
 
         const response = await postWithRetry(
             API_URL,
@@ -182,9 +178,7 @@ async function generateSingleQuiz(topic, seenQuestions, worker) {
             worker.apiKey
         );
 
-        console.log(
-            `[${worker.name}] API 응답 상태: ${response.status}`
-        );
+        console.log(`[${worker.name}] API 응답 상태: ${response.status}`);
 
         const candidate = response.data?.candidates?.[0];
 
@@ -193,35 +187,28 @@ async function generateSingleQuiz(topic, seenQuestions, worker) {
                 `[${worker.name}] 응답 구조 오류:`,
                 JSON.stringify(response.data, null, 2)
             );
+            onFailure?.();
             return null;
         }
 
         const parts = candidate.content.parts;
 
-        console.log(
-            `[${worker.name}] 수신 파트: ${parts.length}`
-        );
+        console.log(`[${worker.name}] 수신 파트: ${parts.length}`);
 
         let textPart = null;
 
         parts.forEach((p, i) => {
             if (p.text) {
-                console.log(
-                    `[${worker.name}] Part ${i} (text) 발견`
-                );
+                console.log(`[${worker.name}] Part ${i} (text) 발견`);
                 textPart = p;
             }
 
             if (p.thought) {
-                console.log(
-                    `[${worker.name}] Part ${i} (thought) 발견`
-                );
+                console.log(`[${worker.name}] Part ${i} (thought) 발견`);
             }
 
             if (p.functionCall) {
-                console.log(
-                    `[${worker.name}] Part ${i} (functionCall) 발견`
-                );
+                console.log(`[${worker.name}] Part ${i} (functionCall) 발견`);
             }
         });
 
@@ -230,18 +217,15 @@ async function generateSingleQuiz(topic, seenQuestions, worker) {
                 `[${worker.name}] 텍스트 파트 없음:`,
                 JSON.stringify(parts, null, 2)
             );
+            onFailure?.();
             return null;
         }
 
-        console.log(
-            `[${worker.name}] 추출 전: ${textPart.text.substring(0, 100)}...`
-        );
+        console.log(`[${worker.name}] 추출 전: ${textPart.text.substring(0, 100)}...`);
 
         const cleanJson = extractJsonFromText(textPart.text);
 
-        console.log(
-            `[${worker.name}] 추출 후: ${cleanJson.substring(0, 100)}...`
-        );
+        console.log(`[${worker.name}] 추출 후: ${cleanJson.substring(0, 100)}...`);
 
         const parsed = JSON.parse(cleanJson);
 
@@ -250,16 +234,12 @@ async function generateSingleQuiz(topic, seenQuestions, worker) {
             !parsed.choices ||
             parsed.choices.length !== 4
         ) {
-            console.error(
-                `[${worker.name}] JSON 필드 부족:`,
-                parsed
-            );
+            console.error(`[${worker.name}] JSON 필드 부족:`, parsed);
+            onFailure?.();
             return null;
         }
 
-        console.log(
-            `[${worker.name}] [SUCCESS] ${topic} 생성 완료`
-        );
+        console.log(`[${worker.name}] [SUCCESS] ${topic} 생성 완료`);
 
         return {
             topic: topic,
@@ -273,7 +253,6 @@ async function generateSingleQuiz(topic, seenQuestions, worker) {
         };
 
     } catch (err) {
-
         if (err.response) {
             console.error(
                 `[${worker.name}] [API ERROR - ${topic}]`,
@@ -282,7 +261,6 @@ async function generateSingleQuiz(topic, seenQuestions, worker) {
                     data: err.response.data
                 }
             );
-
         } else {
             console.error(
                 `[${worker.name}] [CLIENT ERROR - ${topic}]`,
@@ -290,23 +268,19 @@ async function generateSingleQuiz(topic, seenQuestions, worker) {
             );
         }
 
+        onFailure?.();
         return null;
     }
 }
 
-// ==========================================
-// 6. 비동기 병렬 워커
-// ==========================================
-
-async function runWorker(worker, topics, seenQuestions) {
-
+async function runWorker(worker, topics, seenQuestions, onItemFailure) {
     console.log(`\n========== ${worker.name} 시작 ==========`);
-
     console.log(`[${worker.name}] 모델: ${worker.model}`);
     console.log(`[${worker.name}] 작업 수: ${topics.length}`);
 
     if (!worker.apiKey) {
         console.error(`[${worker.name}] API 키 미설정 - 작업 건너뜀`);
+        onItemFailure?.();
         return [];
     }
 
@@ -316,7 +290,8 @@ async function runWorker(worker, topics, seenQuestions) {
         const result = await generateSingleQuiz(
             topic,
             seenQuestions,
-            worker
+            worker,
+            onItemFailure
         );
 
         await new Promise(r => setTimeout(r, 7000));
@@ -400,23 +375,6 @@ app.post('/api/quiz', async (req, res) => {
 // 워커 1, 2 실행 (워커 2는 15초 뒤 시작)
 // ----------------------------------
 
-// WORKER-1 즉시 시작
-const worker1Promise = runWorker(
-    WORKERS[0],
-    workerTasks[0],
-    seenQuestions
-);
-
-// WORKER-1 시작 후 21초 대기
-await new Promise(resolve => setTimeout(resolve, 21600));
-
-// WORKER-2 시작
-const worker2Promise = runWorker(
-    WORKERS[1],
-    workerTasks[1],
-    seenQuestions
-);
-
 let worker3Promise = null;
 const startWorker3Once = () => {
     if (!worker3Promise) {
@@ -429,34 +387,28 @@ const startWorker3Once = () => {
     return worker3Promise;
 };
 
-const hasFailed = (results, expectedCount) =>
-    !Array.isArray(results) || results.length < expectedCount;
+// WORKER-1 즉시 시작 (실패/타임아웃 시 워커3 먼저 시작)
+const worker1Promise = runWorker(
+    WORKERS[0],
+    workerTasks[0],
+    seenQuestions,
+    startWorker3Once
+);
 
-// 워커1 실패 시 워커3 먼저 실행
-worker1Promise
-    .then((results) => {
-        if (hasFailed(results, workerTasks[0].length)) {
-            startWorker3Once();
-        }
-    })
-    .catch(() => startWorker3Once());
+// WORKER-1 시작 후 21초 대기
+await new Promise(resolve => setTimeout(resolve, 21000));
 
-// 워커2 실패 시 워커3 먼저 실행
-worker2Promise
-    .then((results) => {
-        if (hasFailed(results, workerTasks[1].length)) {
-            startWorker3Once();
-        }
-    })
-    .catch(() => startWorker3Once());
+// WORKER-2 시작 (실패/타임아웃 시 워커3 먼저 시작)
+const worker2Promise = runWorker(
+    WORKERS[1],
+    workerTasks[1],
+    seenQuestions,
+    startWorker3Once
+);
 
-// 워커2가 끝나면(성공 시 워커3 실행, 실패 시 이미 위에서 실행됨)
-try {
-    await worker2Promise;
-    startWorker3Once();
-} catch {
-    // 중복 실행 방지
-}
+// 워커2가 실패 없이 끝나면 뒤이어 워커3 시작
+await worker2Promise;
+startWorker3Once();
 
 const workerResults = await Promise.all([
     worker1Promise,
