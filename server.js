@@ -1,4 +1,4 @@
-// server.js
+
 const express = require('express');
 const axios = require('axios');
 const cors = require('cors');
@@ -17,19 +17,19 @@ const WORKERS = [
     {
         id: 1,
         name: 'WORKER-1',
-        model: 'gemma-4-31b-it',
+        model: 'gemma-4-26b-a4b-it',
         apiKey: process.env.GEMINI_API_KEY_2
     },
     {
         id: 2,
         name: 'WORKER-2',
-        model: 'gemma-4-26b-a4b-it',
+        model: 'gemma-4-31b-it',
         apiKey: process.env.GEMINI_API_KEY
     },
     {   
        id: 3,
        name: 'WORKER-3',
-       model: 'gemma-4-31b-it',
+       model: 'gemma-4-26b-a4b-it',
        apiKey: process.env.GEMINI_API_KEY_2
     }
 ];
@@ -396,7 +396,7 @@ const worker1Promise = runWorker(
 );
 
 // WORKER-1 시작 후 21초 대기
-await new Promise(resolve => setTimeout(resolve, 21000));
+await new Promise(resolve => setTimeout(resolve, 25000));
 
 // WORKER-2 시작 (실패/타임아웃 시 워커3 먼저 시작)
 const worker2Promise = runWorker(
