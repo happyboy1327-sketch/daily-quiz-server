@@ -289,8 +289,8 @@ async function runWorker(worker, topics, seenQuestions, onItemFailure) {
 
         // 두 번째 작업부터 15초 대기
         if (i > 0) {
-            console.log(`[${worker.name}] 다음 작업까지 15초 대기`);
-            await new Promise(resolve => setTimeout(resolve, 15000));
+            console.log(`[${worker.name}] 다음 작업까지 19초 대기`);
+            await new Promise(resolve => setTimeout(resolve, 19000));
         }
 
         const topic = topics[i];
@@ -403,8 +403,8 @@ const worker1Promise = runWorker(
     startWorker3Once
 );
 
-// WORKER-1 시작 후 21초 대기
-await new Promise(resolve => setTimeout(resolve, 25000));
+// WORKER-1 시작 후 26초 대기
+await new Promise(resolve => setTimeout(resolve, 26000));
 
 // WORKER-2 시작 (실패/타임아웃 시 워커3 먼저 시작)
 const worker2Promise = runWorker(
