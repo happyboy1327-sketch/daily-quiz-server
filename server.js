@@ -1,4 +1,3 @@
-
 const express = require('express');
 const axios = require('axios');
 const cors = require('cors');
@@ -286,7 +285,16 @@ async function runWorker(worker, topics, seenQuestions, onItemFailure) {
 
     const successfulResults = [];
 
-    for (const topic of topics) {
+    for (let i = 0; i < topics.length; i++) {
+
+        // 두 번째 작업부터 15초 대기
+        if (i > 0) {
+            console.log(`[${worker.name}] 다음 작업까지 15초 대기`);
+            await new Promise(resolve => setTimeout(resolve, 15000));
+        }
+
+        const topic = topics[i];
+
         const result = await generateSingleQuiz(
             topic,
             seenQuestions,
