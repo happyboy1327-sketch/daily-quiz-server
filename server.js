@@ -380,22 +380,32 @@ app.post('/api/quiz', async (req, res) => {
         console.log('================================');
 
         // ----------------------------------
-// 워커 1, 2 실행 (워커 2는 15초 뒤 시작)
+// ----------------------------------
+// 워커 1, 2 실행 (실패 시 28초 뒤 워커3 시작)
 // ----------------------------------
 
 let worker3Promise = null;
+let worker3Timer = null;
+
 const startWorker3Once = () => {
-    if (!worker3Promise) {
+    if (worker3Promise || worker3Timer) return;
+
+    console.log('[WORKER-3] 실패 감지 - 28초 후 실행 예약');
+
+    worker3Timer = setTimeout(() => {
+        worker3Timer = null;
+
+        console.log('[WORKER-3] 28초 대기 완료 - 실행 시작');
+
         worker3Promise = runWorker(
             WORKERS[2],
             workerTasks[2],
             seenQuestions
         );
-    }
-    return worker3Promise;
+    }, 28000);
 };
 
-// WORKER-1 즉시 시작 (실패/타임아웃 시 워커3 먼저 시작)
+// WORKER-1 즉시 시작
 const worker1Promise = runWorker(
     WORKERS[0],
     workerTasks[0],
@@ -406,7 +416,7 @@ const worker1Promise = runWorker(
 // WORKER-1 시작 후 28초 대기
 await new Promise(resolve => setTimeout(resolve, 28000));
 
-// WORKER-2 시작 (실패/타임아웃 시 워커3 먼저 시작)
+// WORKER-2 시작
 const worker2Promise = runWorker(
     WORKERS[1],
     workerTasks[1],
@@ -414,14 +424,39 @@ const worker2Promise = runWorker(
     startWorker3Once
 );
 
-// 워커2가 실패 없이 끝나면 뒤이어 워커3 시작
-await worker2Promise;
-startWorker3Once();
+// WORKER-1, 2 완료 대기
+await Promise.all([
+    worker1Promise,
+    worker2Promise
+]);
+
+// 실패가 없었다면 WORKER-3 즉시 실행
+if (!worker3Promise && !worker3Timer) {
+    worker3Promise = runWorker(
+        WORKERS[2],
+        workerTasks[2],
+        seenQuestions
+    );
+}
+
+// 실패 예약이 남아 있다면 예약된 실행 완료 대기
+if (worker3Timer) {
+    await new Promise(resolve => {
+        const check = setInterval(() => {
+            if (worker3Promise) {
+                clearInterval(check);
+                resolve();
+            }
+        }, 100);
+    });
+}
+
+const worker3Results = await worker3Promise;
 
 const workerResults = await Promise.all([
     worker1Promise,
     worker2Promise,
-    worker3Promise
+    Promise.resolve(worker3Results)
 ]);
         // ----------------------------------
         // 결과 통합
