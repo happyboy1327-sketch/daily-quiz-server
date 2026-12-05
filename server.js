@@ -403,8 +403,8 @@ const worker1Promise = runWorker(
     startWorker3Once
 );
 
-// WORKER-1 시작 후 26초 대기
-await new Promise(resolve => setTimeout(resolve, 26000));
+// WORKER-1 시작 후 28초 대기
+await new Promise(resolve => setTimeout(resolve, 28000));
 
 // WORKER-2 시작 (실패/타임아웃 시 워커3 먼저 시작)
 const worker2Promise = runWorker(
