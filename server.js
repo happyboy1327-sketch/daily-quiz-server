@@ -135,7 +135,7 @@ console.error('[GEMINI API DEBUG]', {
                 attempt < maxRetries
             ) {
                 const minDelay = 2200;
-                const maxDelay = 3000;
+                const maxDelay = 2800;
                 const delay =
                     (minDelay + Math.floor(Math.random() * (maxDelay - minDelay))) * Math.pow(2, attempt);
 
@@ -287,10 +287,10 @@ async function runWorker(worker, topics, seenQuestions, onItemFailure) {
 
     for (let i = 0; i < topics.length; i++) {
 
-        // 두 번째 작업부터 15초 대기
+        // 두 번째 작업부터 20초 대기
         if (i > 0) {
-            console.log(`[${worker.name}] 다음 작업까지 19초 대기`);
-            await new Promise(resolve => setTimeout(resolve, 19000));
+            console.log(`[${worker.name}] 다음 작업까지 20초 대기`);
+            await new Promise(resolve => setTimeout(resolve, 20000));
         }
 
         const topic = topics[i];
@@ -302,7 +302,7 @@ async function runWorker(worker, topics, seenQuestions, onItemFailure) {
             onItemFailure
         );
 
-        await new Promise(r => setTimeout(r, 7000));
+        await new Promise(r => setTimeout(r, 8600));
 
         if (result !== null) {
             successfulResults.push(result);
