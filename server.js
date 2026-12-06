@@ -103,7 +103,7 @@ async function postWithRetry(url, payload, apiKey, maxRetries = 2) {
                     'Content-Type': 'application/json',
                     'x-goog-api-key': apiKey
                 },
-                timeout: 185000
+                timeout: 100000
             });
 
         } catch (err) {
@@ -134,8 +134,8 @@ console.error('[GEMINI API DEBUG]', {
                 (status === 429 || status >= 500) &&
                 attempt < maxRetries
             ) {
-                const minDelay = 4500;
-                const maxDelay = 7500;
+                const minDelay = 4000;
+                const maxDelay = 6000;
                 const delay =
                     (minDelay + Math.floor(Math.random() * (maxDelay - minDelay))) * Math.pow(2, attempt);
 
