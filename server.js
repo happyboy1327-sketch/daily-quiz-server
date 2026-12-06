@@ -134,8 +134,8 @@ console.error('[GEMINI API DEBUG]', {
                 (status === 429 || status >= 500) &&
                 attempt < maxRetries
             ) {
-                const minDelay = 6600;
-                const maxDelay = 8000;
+                const minDelay = 4500;
+                const maxDelay = 7500;
                 const delay =
                     (minDelay + Math.floor(Math.random() * (maxDelay - minDelay))) * Math.pow(2, attempt);
 
