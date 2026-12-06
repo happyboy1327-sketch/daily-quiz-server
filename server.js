@@ -390,19 +390,19 @@ let worker3Timer = null;
 const startWorker3Once = () => {
     if (worker3Promise || worker3Timer) return;
 
-    console.log('[WORKER-3] 실패 감지 - 28초 후 실행 예약');
+    console.log('[WORKER-3] 실패 감지 - 33초 후 실행 예약');
 
     worker3Timer = setTimeout(() => {
         worker3Timer = null;
 
-        console.log('[WORKER-3] 28초 대기 완료 - 실행 시작');
+        console.log('[WORKER-3] 33초 대기 완료 - 실행 시작');
 
         worker3Promise = runWorker(
             WORKERS[2],
             workerTasks[2],
             seenQuestions
         );
-    }, 28000);
+    }, 33000);
 };
 
 // WORKER-1 즉시 시작
@@ -413,8 +413,8 @@ const worker1Promise = runWorker(
     startWorker3Once
 );
 
-// WORKER-1 시작 후 28초 대기
-await new Promise(resolve => setTimeout(resolve, 28000));
+// WORKER-1 시작 후 36초 대기
+await new Promise(resolve => setTimeout(resolve, 36000));
 
 // WORKER-2 시작
 const worker2Promise = runWorker(
@@ -447,7 +447,7 @@ if (worker3Timer) {
                 clearInterval(check);
                 resolve();
             }
-        }, 100);
+        }, 200);
     });
 }
 
