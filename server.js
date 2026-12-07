@@ -338,8 +338,8 @@ async function runWorker(worker, topics, seenQuestions, onItemFailure) {
 
         // 두 번째 작업부터 20초 대기
         if (i > 0) {
-            console.log(`[${worker.name}] 다음 작업까지 20초 대기`);
-            await new Promise(resolve => setTimeout(resolve, 20000));
+            console.log(`[${worker.name}] 다음 작업까지 15초 대기`);
+            await new Promise(resolve => setTimeout(resolve, 15000));
         }
 
         const topic = topics[i];
