@@ -86,7 +86,6 @@ ${outputRule}
   };
 
   if (useSchema) {
-    generationConfig.responseMimeType = "application/json";
     generationConfig.responseJsonSchema = QUIZ_RESPONSE_SCHEMA;
   }
 
