@@ -29,7 +29,7 @@ const QUIZ_RESPONSE_SCHEMA = {
  *   useSchema=true  : responseMimeType + responseJsonSchema 사용 (구조화 출력)
  *   useSchema=false : 기존 방식 (프롬프트로 JSON 유도 + extractJsonFromText)
  */
-function createQuizPayload(topic, previousQuestions = [], { useSchema = true } = {}) {
+function createQuizPayload(topic, previousQuestions = [], { useSchema = false } = {}) {
   const outputRule = useSchema
     ? `
 [OUTPUT RULE]
