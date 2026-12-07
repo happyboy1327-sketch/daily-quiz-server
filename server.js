@@ -203,9 +203,6 @@ if (status === 503) {
 // 5. 개별 퀴즈 생성
 // ==========================================
 
-// 구조화 출력(responseJsonSchema) 사용 여부. 400으로 거부되면 false로 전환됨
-let structuredOutputSupported = true;
-
 async function generateSingleQuiz(topic, seenQuestions, worker, onFailure) {
     if (!worker.apiKey) {
         console.error(`[${worker.name}] API 키 미설정`);
@@ -217,46 +214,16 @@ async function generateSingleQuiz(topic, seenQuestions, worker, onFailure) {
         `https://generativelanguage.googleapis.com/v1beta/models/${worker.model}:generateContent`;
 
     try {
+        const payload = createQuizPayload(topic, seenQuestions);
+
         console.log(`\n[${worker.name}] 주제: ${topic} 생성 중...`);
 
-        let response;
-
-        try {
-            response = await postWithRetry(
-                API_URL,
-                createQuizPayload(topic, seenQuestions, {
-                    useSchema: structuredOutputSupported
-                }),
-                worker.apiKey,
-                worker
-            );
-        } catch (err) {
-            const status = err.response?.status;
-            const msg = String(err.response?.data?.error?.message || '');
-
-            // 구조화 출력 + google_search 조합이 거부되면(400)
-            // 스키마 없이 기존 방식으로 즉시 1회 재요청하고, 이후 요청은 스키마를 쓰지 않음
-            if (
-                status === 400 &&
-                structuredOutputSupported &&
-                /mime|schema|json|tool use/i.test(msg)
-            ) {
-                structuredOutputSupported = false;
-                console.warn(
-                    `[${worker.name}] 구조화 출력 미지원 → 스키마 없이 재요청`,
-                    msg
-                );
-
-                response = await postWithRetry(
-                    API_URL,
-                    createQuizPayload(topic, seenQuestions, { useSchema: false }),
-                    worker.apiKey,
-                    worker
-                );
-            } else {
-                throw err;
-            }
-        }
+        const response = await postWithRetry(
+    API_URL,
+    payload,
+    worker.apiKey,
+    worker
+);
 
         console.log(`[${worker.name}] API 응답 상태: ${response.status}`);
 
@@ -317,35 +284,16 @@ async function generateSingleQuiz(topic, seenQuestions, worker, onFailure) {
             return null;
         }
 
-        // correctAnswerText와 choices[correctAnswerIndex]가 어긋나면
-        // 텍스트가 보기 중 정확히 하나와 일치할 때 그 인덱스로 보정
-        let answerIndex = parsed.correctAnswerIndex ?? 0;
-
-        if (
-            parsed.correctAnswerText &&
-            parsed.choices[answerIndex] !== parsed.correctAnswerText
-        ) {
-            const matches = parsed.choices
-                .map((c, i) => (c === parsed.correctAnswerText ? i : -1))
-                .filter(i => i !== -1);
-
-            if (matches.length === 1) {
-                console.warn(
-                    `[${worker.name}] 정답 인덱스 보정: ${answerIndex} → ${matches[0]}`
-                );
-                answerIndex = matches[0];
-            }
-        }
-
         console.log(`[${worker.name}] [SUCCESS] ${topic} 생성 완료`);
 
         return {
             topic: topic,
             question: parsed.question,
             choices: parsed.choices,
-            correctAnswerIndex: answerIndex,
+            correctAnswerIndex: parsed.correctAnswerIndex ?? 0,
             correctAnswerText:
-                parsed.correctAnswerText || parsed.choices[answerIndex],
+                parsed.correctAnswerText ||
+                parsed.choices[parsed.correctAnswerIndex ?? 0],
             explanation: parsed.explanation
         };
 
