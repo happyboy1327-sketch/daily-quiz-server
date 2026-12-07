@@ -243,37 +243,28 @@ async function generateSingleQuiz(topic, seenQuestions, worker, onFailure) {
 
         console.log(`[${worker.name}] 수신 파트: ${parts.length}`);
 
-        let textPart = null;
-
-        parts.forEach((p, i) => {
-            if (p.text) {
-                console.log(`[${worker.name}] Part ${i} (text) 발견`);
-                textPart = p;
-            }
-
-            if (p.thought) {
-                console.log(`[${worker.name}] Part ${i} (thought) 발견`);
-            }
-
-            if (p.functionCall) {
-                console.log(`[${worker.name}] Part ${i} (functionCall) 발견`);
-            }
-        });
+        // 1. text 속성이 있는 파트만 즉시 찾음 (thought는 알아서 무시됨)
+        const textPart = parts.find(p => p.text);
 
         if (!textPart) {
-            console.error(
-                `[${worker.name}] 텍스트 파트 없음:`,
-                JSON.stringify(parts, null, 2)
-            );
+            console.error(`[${worker.name}] 에러: text 파트를 찾을 수 없음`);
             onFailure?.();
             return null;
         }
 
-        console.log(`[${worker.name}] 추출 전: ${textPart.text.substring(0, 100)}...`);
+        try {
+            // 2. 찾은 파트의 text를 바로 JSON으로 파싱
+            const jsonData = JSON.parse(textPart.text);
+            console.log(`[${worker.name}] JSON 추출 성공:`, jsonData);
+            
+            // 여기서부터 jsonData를 사용하시면 됩니다.
+        } catch (e) {
+            console.error(`[${worker.name}] JSON 파싱 실패:`, e.message);
+            console.error(`[${worker.name}] 원본 텍스트:`, textPart.text);
+        }
+        
 
         const cleanJson = extractJsonFromText(textPart.text);
-
-        console.log(`[${worker.name}] 추출 후: ${cleanJson.substring(0, 100)}...`);
 
         const parsed = JSON.parse(cleanJson);
 
