@@ -114,7 +114,7 @@ async function postWithRetry(
                     'Content-Type': 'application/json',
                     'x-goog-api-key': apiKey
                 },
-                timeout: 110000
+                timeout: 90000
             });
 
         } catch (err) {
@@ -145,7 +145,7 @@ async function postWithRetry(
                 (status === 429 || status >= 500) &&
                 attempt < maxRetries
             ) {
-                let delay = 3900 * Math.pow(2, attempt)+ Math.random() * 900;
+                let delay = 5000 * Math.pow(2, attempt)+ Math.random() * 900;
 
 
                 // 503 동시 발생 감지
