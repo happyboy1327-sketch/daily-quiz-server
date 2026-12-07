@@ -94,8 +94,19 @@ function extractJsonFromText(rawText) {
 // ==========================================
 // 4. API 재시도
 // ==========================================
+// 워커별 최근 503 발생 시각
+const worker503Times = {
+    'WORKER-1': 0,
+    'WORKER-2': 0
+};
 
-async function postWithRetry(url, payload, apiKey, maxRetries = 2) {
+async function postWithRetry(
+    url,
+    payload,
+    apiKey,
+    worker,
+    maxRetries = 2
+) {
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
         try {
             return await axios.post(url, payload, {
@@ -103,47 +114,67 @@ async function postWithRetry(url, payload, apiKey, maxRetries = 2) {
                     'Content-Type': 'application/json',
                     'x-goog-api-key': apiKey
                 },
-                timeout: 100000
+                timeout: 190000
             });
 
         } catch (err) {
             const status = err.response?.status;
 
-console.error('[GEMINI API DEBUG]', {
-    timestamp: new Date().toISOString(),
-    attempt: attempt + 1,
-    url,
-    model: url.split('/models/')[1]?.split(':')[0],
-    status,
-    axiosCode: err.code,
-    responseStatus: err.response?.statusText,
-    errorStatus: err.response?.data?.error?.status,
-    errorMessage: err.response?.data?.error?.message,
-    errorCode: err.response?.data?.error?.code,
-    responseHeaders: {
-        requestId:
-            err.response?.headers?.['x-request-id'] ||
-            err.response?.headers?.['request-id'] ||
-            err.response?.headers?.['x-goog-request-id'],
-        retryAfter: err.response?.headers?.['retry-after']
-    },
-    payloadBytes: Buffer.byteLength(JSON.stringify(payload), 'utf8')
-});
-
             if (
                 (status === 429 || status >= 500) &&
                 attempt < maxRetries
             ) {
-                const minDelay = 4000;
-                const maxDelay = 6000;
-                const delay =
-                    (minDelay + Math.floor(Math.random() * (maxDelay - minDelay))) * Math.pow(2, attempt);
+                let delay = 3000 * Math.pow(2, attempt)+ Math.random() * 1000;
+
+// 동시 503 발생 시 WORKER-2만 추가 지연
+if (simultaneous503 && worker.name === 'WORKER-2') {
+    delay += 8000;
+}
+
+                // 503 동시 발생 감지
+                if (status === 503) {
+
+                    worker503Times[worker.name] = Date.now();
+
+                    // 상대 워커의 503 발생 여부 확인을 위해 2초 대기
+                    await new Promise(resolve =>
+                        setTimeout(resolve, 2000)
+                    );
+
+                    const otherWorker =
+                        worker.name === 'WORKER-1'
+                            ? 'WORKER-2'
+                            : 'WORKER-1';
+
+                    const otherTime = worker503Times[otherWorker];
+
+                    const simultaneous503 =
+                        otherTime > 0 &&
+                        Math.abs(
+                            worker503Times[worker.name] - otherTime
+                        ) <= 2000;
+
+                    // WORKER-2에만 추가 8초
+                    if (
+                        simultaneous503 &&
+                        worker.name === 'WORKER-2'
+                    ) {
+                        delay += 8000;
+
+                        console.warn(
+                            '[WORKER-2] 동시 503 감지: 추가 8초 지연'
+                        );
+                    }
+                }
 
                 console.warn(
-                    `[${delay}ms 재시도] ${attempt + 1}/${maxRetries}`
+                    `[${worker.name}] ${delay / 1000}초 후 재시도`
                 );
 
-                await new Promise(res => setTimeout(res, delay));
+                await new Promise(resolve =>
+                    setTimeout(resolve, delay)
+                );
+
                 continue;
             }
 
@@ -172,10 +203,11 @@ async function generateSingleQuiz(topic, seenQuestions, worker, onFailure) {
         console.log(`\n[${worker.name}] 주제: ${topic} 생성 중...`);
 
         const response = await postWithRetry(
-            API_URL,
-            payload,
-            worker.apiKey
-        );
+    API_URL,
+    payload,
+    worker.apiKey,
+    worker
+);
 
         console.log(`[${worker.name}] API 응답 상태: ${response.status}`);
 
