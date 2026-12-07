@@ -114,7 +114,7 @@ async function postWithRetry(
                     'Content-Type': 'application/json',
                     'x-goog-api-key': apiKey
                 },
-                timeout: 190000
+                timeout: 110000
             });
 
         } catch (err) {
@@ -145,7 +145,7 @@ async function postWithRetry(
                 (status === 429 || status >= 500) &&
                 attempt < maxRetries
             ) {
-                let delay = 4000 * Math.pow(2, attempt)+ Math.random() * 1200;
+                let delay = 3900 * Math.pow(2, attempt)+ Math.random() * 900;
 
 
                 // 503 동시 발생 감지
@@ -170,7 +170,7 @@ if (status === 503) {
         otherTime > 0 &&
         Math.abs(
             worker503Times[worker.name] - otherTime
-        ) <= 5000;
+        ) <= 4000;
 
     // WORKER-2에만 추가 8초
     if (
