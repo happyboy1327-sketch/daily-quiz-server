@@ -150,7 +150,6 @@ async function postWithRetry(
 
                 // 503 동시 발생 감지
 if (status === 503) {
-    console.log('문법 정상')
 
     worker503Times[worker.name] = Date.now();
 
@@ -177,10 +176,10 @@ if (status === 503) {
         simultaneous503 &&
         worker.name === 'WORKER-2'
     ) {
-        delay += 8000;
+        delay += 7000;
 
         console.warn(
-            '[WORKER-2] 동시 503 감지: 추가 8초 지연'
+            '[WORKER-2] 동시 503 감지: 추가 7초 지연'
         );
     }
 }
@@ -241,7 +240,6 @@ async function generateSingleQuiz(topic, seenQuestions, worker, onFailure) {
 
         const parts = candidate.content.parts;
 
-        console.log(`[${worker.name}] 수신 파트: ${parts.length}`);
 
         let textPart = null;
 
@@ -269,11 +267,10 @@ async function generateSingleQuiz(topic, seenQuestions, worker, onFailure) {
             return null;
         }
 
-        console.log(`[${worker.name}] 추출 전: ${textPart.text.substring(0, 100)}...`);
 
         const cleanJson = extractJsonFromText(textPart.text);
 
-        console.log(`[${worker.name}] 추출 후: ${cleanJson.substring(0, 100)}...`);
+        console.log(`[${worker.name}] 추출 완료`);
 
         const parsed = JSON.parse(cleanJson);
 
