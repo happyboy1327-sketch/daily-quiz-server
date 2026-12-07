@@ -241,37 +241,39 @@ async function generateSingleQuiz(topic, seenQuestions, worker, onFailure) {
 
         const parts = candidate.content.parts;
 
-// 1. text 속성이 있는 파트를 찾음
-const textPart = parts.find(p => p.text);
+        console.log(`[${worker.name}] 수신 파트: ${parts.length}`);
 
-if (textPart) {
-    const rawText = textPart.text;
-    
-    // 2. 정규표현식을 사용하여 가장 바깥쪽의 { ... } 구간만 추출
-    // [\s\S]* 는 줄바꿈을 포함한 모든 문자를 의미합니다.
-    const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+        let textPart = null;
 
-    if (jsonMatch) {
-        try {
-            // 3. 추출된 JSON 문자열만 파싱
-            const jsonData = JSON.parse(jsonMatch[0]);
-            console.log(`[${worker.name}] JSON 추출 성공:`, jsonData);
-            
-            // 여기서부터 jsonData 사용
-        } catch (e) {
-            console.error(`[${worker.name}] JSON 파싱 에러 (문법 오류):`, e.message);
-            console.error(`[${worker.name}] 추출된 문자열:`, jsonMatch[0]);
+        parts.forEach((p, i) => {
+            if (p.text) {
+                console.log(`[${worker.name}] Part ${i} (text) 발견`);
+                textPart = p;
+            }
+
+            if (p.thought) {
+                console.log(`[${worker.name}] Part ${i} (thought) 발견`);
+            }
+
+            if (p.functionCall) {
+                console.log(`[${worker.name}] Part ${i} (functionCall) 발견`);
+            }
+        });
+
+        if (!textPart) {
+            console.error(
+                `[${worker.name}] 텍스트 파트 없음:`,
+                JSON.stringify(parts, null, 2)
+            );
+            onFailure?.();
+            return null;
         }
-    } else {
-        console.error(`[${worker.name}] 에러: 텍스트 내에 JSON 구조({ })를 찾을 수 없음`);
-        console.error(`[${worker.name}] 원본 텍스트:`, rawText);
-    }
-} else {
-    console.error(`[${worker.name}] 에러: text 파트를 찾을 수 없음`);
-}
-        
+
+        console.log(`[${worker.name}] 추출 전: ${textPart.text.substring(0, 100)}...`);
 
         const cleanJson = extractJsonFromText(textPart.text);
+
+        console.log(`[${worker.name}] 추출 후: ${cleanJson.substring(0, 100)}...`);
 
         const parsed = JSON.parse(cleanJson);
 
@@ -336,8 +338,8 @@ async function runWorker(worker, topics, seenQuestions, onItemFailure) {
 
         // 두 번째 작업부터 20초 대기
         if (i > 0) {
-            console.log(`[${worker.name}] 다음 작업까지 18초 대기`);
-            await new Promise(resolve => setTimeout(resolve, 18000));
+            console.log(`[${worker.name}] 다음 작업까지 15초 대기`);
+            await new Promise(resolve => setTimeout(resolve, 15000));
         }
 
         const topic = topics[i];
@@ -444,8 +446,8 @@ app.post('/api/quiz', async (req, res) => {
             workerSeenQuestions
         );
 
-        // WORKER-1 시작 시점으로부터 42초 후 WORKER-2 시작
-        await new Promise(resolve => setTimeout(resolve, 42000));
+        // WORKER-1 시작 시점으로부터 30초 후 WORKER-2 시작
+        await new Promise(resolve => setTimeout(resolve, 30000));
 
         // WORKER-2: 나머지 2개를 비동기 생성
         const worker2Promise = runWorker(
