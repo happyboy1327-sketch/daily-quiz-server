@@ -364,105 +364,63 @@ app.post('/api/quiz', async (req, res) => {
             .sort(() => Math.random() - 0.5)
             .slice(0, 5);
 
+        // 첫 번째 주제는 워커 작업 분배와 별개로 먼저 생성
+        const firstTopic = shuffledTopics[0];
+        const worker1Topics = shuffledTopics.slice(1, 3);
+        const worker2Topics = shuffledTopics.slice(3, 5);
+
         MASTER_QUIZ_DATA = [];
 
-        // ----------------------------------
-        // 워커별 작업 분배
-        // ----------------------------------
-
-        const workerTasks = WORKERS.map(() => []);
-
-        shuffledTopics.forEach((topic, index) => {
-           workerTasks[index % WORKERS.length].push(topic);
-        });
         console.log('\n================================');
-        console.log('[병렬 퀴즈 생성 시작]');
+        console.log('[첫 번째 문제 선행 생성]');
         console.log('================================');
 
-        // ----------------------------------
-// ----------------------------------
-// 워커 1, 2 실행 (실패 시 28초 뒤 워커3 시작)
-// ----------------------------------
-
-let worker3Promise = null;
-let worker3Timer = null;
-
-const startWorker3Once = () => {
-    if (worker3Promise || worker3Timer) return;
-
-    console.log('[WORKER-3] 실패 감지 - 33초 후 실행 예약');
-
-    worker3Timer = setTimeout(() => {
-        worker3Timer = null;
-
-        console.log('[WORKER-3] 33초 대기 완료 - 실행 시작');
-
-        worker3Promise = runWorker(
-            WORKERS[2],
-            workerTasks[2],
-            seenQuestions
+        // 선행 문제는 WORKER-3의 모델/API 키로 독립 생성
+        const firstQuiz = await generateSingleQuiz(
+            firstTopic,
+            seenQuestions,
+            WORKERS[2]
         );
-    }, 33000);
-};
 
-// WORKER-1 즉시 시작
-const worker1Promise = runWorker(
-    WORKERS[0],
-    workerTasks[0],
-    seenQuestions,
-    startWorker3Once
-);
+        const workerSeenQuestions = firstQuiz
+            ? [...seenQuestions, firstQuiz.question]
+            : seenQuestions;
 
-// WORKER-1 시작 후 36초 대기
-await new Promise(resolve => setTimeout(resolve, 36000));
+        console.log('\n================================');
+        console.log('[WORKER-1, WORKER-2 비동기 생성 시작]');
+        console.log('================================');
 
-// WORKER-2 시작
-const worker2Promise = runWorker(
-    WORKERS[1],
-    workerTasks[1],
-    seenQuestions,
-    startWorker3Once
-);
+        // WORKER-1: 남은 문제 중 2개를 즉시 비동기 생성
+        const worker1Promise = runWorker(
+            WORKERS[0],
+            worker1Topics,
+            workerSeenQuestions
+        );
 
-// WORKER-1, 2 완료 대기
-await Promise.all([
-    worker1Promise,
-    worker2Promise
-]);
+        // WORKER-1 시작 시점으로부터 30초 후 WORKER-2 시작
+        await new Promise(resolve => setTimeout(resolve, 30000));
 
-// 실패가 없었다면 WORKER-3 즉시 실행
-if (!worker3Promise && !worker3Timer) {
-    worker3Promise = runWorker(
-        WORKERS[2],
-        workerTasks[2],
-        seenQuestions
-    );
-}
+        // WORKER-2: 나머지 2개를 비동기 생성
+        const worker2Promise = runWorker(
+            WORKERS[1],
+            worker2Topics,
+            workerSeenQuestions
+        );
 
-// 실패 예약이 남아 있다면 예약된 실행 완료 대기
-if (worker3Timer) {
-    await new Promise(resolve => {
-        const check = setInterval(() => {
-            if (worker3Promise) {
-                clearInterval(check);
-                resolve();
-            }
-        }, 200);
-    });
-}
+        // 두 워커의 작업이 모두 끝날 때까지 대기
+        const workerResults = await Promise.all([
+            worker1Promise,
+            worker2Promise
+        ]);
 
-const worker3Results = await worker3Promise;
-
-const workerResults = await Promise.all([
-    worker1Promise,
-    worker2Promise,
-    Promise.resolve(worker3Results)
-]);
         // ----------------------------------
         // 결과 통합
         // ----------------------------------
 
-        MASTER_QUIZ_DATA = workerResults.flat();
+        MASTER_QUIZ_DATA = [
+            ...(firstQuiz ? [firstQuiz] : []),
+            ...workerResults.flat()
+        ];
 
         console.log(
             `[최종 결과] ${MASTER_QUIZ_DATA.length}/5개 생성 성공`
