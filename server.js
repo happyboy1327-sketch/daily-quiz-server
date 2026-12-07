@@ -277,7 +277,7 @@ async function generateSingleQuiz(topic, seenQuestions, worker, onFailure) {
         let textPart = null;
 
         parts.forEach((p, i) => {
-            if (p.text && !p.thought) {
+            if (p.text) {
                 console.log(`[${worker.name}] Part ${i} (text) 발견`);
                 textPart = p;
             }
