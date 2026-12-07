@@ -370,48 +370,73 @@ async function generateSingleQuiz(topic, seenQuestions, worker, onFailure) {
     }
 }
 
-async function runWorker(worker, topics, seenQuestions, onItemFailure) {
-    console.log(`\n========== ${worker.name} 시작 ==========`);
-    console.log(`[${worker.name}] 모델: ${worker.model}`);
-    console.log(`[${worker.name}] 작업 수: ${topics.length}`);
+// 동시에 돌릴 슬롯 수 / 한 문제를 끝낸 슬롯이 다음 문제를 시작하기 전 대기 시간
+const MAX_PARALLEL = 2;
+const NEXT_JOB_DELAY_MS = 10000;
+// 슬롯 시작 간격 (0이면 동시에 시작. 첫 503 동시 발생이 걱정되면 늘리기)
+const SLOT_START_STAGGER_MS = 0;
 
-    if (!worker.apiKey) {
-        console.error(`[${worker.name}] API 키 미설정 - 작업 건너뜀`);
-        onItemFailure?.();
-        return [];
-    }
+// 병렬 처리에 사용할 워커 (슬롯 A = WORKER-1, 슬롯 B = WORKER-2)
+const POOL_WORKERS = [WORKERS[0], WORKERS[1]].slice(0, MAX_PARALLEL);
 
-    const successfulResults = [];
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-    for (let i = 0; i < topics.length; i++) {
+/**
+ * 징검다리식 워커 풀
+ * - 슬롯(워커)이 공유 큐에서 주제를 하나씩 꺼내 동시에 생성 (최대 MAX_PARALLEL개)
+ * - 먼저 끝난 슬롯이 NEXT_JOB_DELAY_MS 대기 후 다음 주제를 가져감
+ * - 남은 주제가 없으면 불필요하게 대기하지 않고 종료
+ * - 결과는 완료 순서가 아니라 주제 순서(index)대로 반환
+ */
+async function runWorkerPool(workers, topics, seenQuestions) {
+    const queue = topics.map((topic, index) => ({ topic, index }));
+    const results = new Array(topics.length).fill(null);
 
-        // 두 번째 작업부터 20초 대기
-        if (i > 0) {
-            console.log(`[${worker.name}] 다음 작업까지 15초 대기`);
-            await new Promise(resolve => setTimeout(resolve, 15000));
+    async function runSlot(worker, slotNo) {
+        if (SLOT_START_STAGGER_MS > 0 && slotNo > 0) {
+            await sleep(SLOT_START_STAGGER_MS * slotNo);
         }
 
-        const topic = topics[i];
-
-        const result = await generateSingleQuiz(
-            topic,
-            seenQuestions,
-            worker,
-            onItemFailure
-        );
-
-        await new Promise(r => setTimeout(r, 8600));
-
-        if (result !== null) {
-            successfulResults.push(result);
+        if (!worker.apiKey) {
+            console.error(`[${worker.name}] API 키 미설정 - 슬롯 건너뜀`);
+            return;
         }
+
+        console.log(`\n========== ${worker.name} 슬롯 시작 (모델: ${worker.model}) ==========`);
+
+        let done = 0;
+
+        while (queue.length > 0) {
+            const job = queue.shift();
+
+            const result = await generateSingleQuiz(
+                job.topic,
+                seenQuestions,
+                worker
+            );
+
+            if (result !== null) {
+                results[job.index] = result;
+                // 이후 시작하는 문제가 중복 질문을 만들지 않도록 공유
+                seenQuestions.push(result.question);
+                done++;
+            }
+
+            // 남은 작업이 있을 때만 10초 지연 후 다음 문제로
+            if (queue.length > 0) {
+                console.log(
+                    `[${worker.name}] ${NEXT_JOB_DELAY_MS / 1000}초 대기 후 다음 문제 (남은 ${queue.length}개)`
+                );
+                await sleep(NEXT_JOB_DELAY_MS);
+            }
+        }
+
+        console.log(`[${worker.name}] 슬롯 종료: ${done}개 성공`);
     }
 
-    console.log(
-        `[${worker.name}] 완료: ${successfulResults.length}/${topics.length}`
-    );
+    await Promise.all(workers.map((w, i) => runSlot(w, i)));
 
-    return successfulResults;
+    return results.filter(Boolean);
 }
 
 // ==========================================
@@ -462,63 +487,19 @@ app.post('/api/quiz', async (req, res) => {
             .sort(() => Math.random() - 0.5)
             .slice(0, 5);
 
-        // 첫 번째 주제는 워커 작업 분배와 별개로 먼저 생성
-        const firstTopic = shuffledTopics[0];
-        const worker1Topics = shuffledTopics.slice(1, 3);
-        const worker2Topics = shuffledTopics.slice(3, 5);
-
         MASTER_QUIZ_DATA = [];
 
         console.log('\n================================');
-        console.log('[첫 번째 문제 선행 생성]');
+        console.log(`[워커 풀 시작] 최대 ${MAX_PARALLEL}개 병렬 / 완료 후 ${NEXT_JOB_DELAY_MS / 1000}초 지연`);
         console.log('================================');
 
-        // 선행 문제는 WORKER-3의 모델/API 키로 독립 생성
-        const firstQuiz = await generateSingleQuiz(
-            firstTopic,
-            seenQuestions,
-            WORKERS[2]
+        // 5개 주제를 공유 큐에 넣고, 2개 슬롯이 징검다리식으로 처리
+        // (결과는 주제 순서대로 반환, 실패한 문제는 제외)
+        MASTER_QUIZ_DATA = await runWorkerPool(
+            POOL_WORKERS,
+            shuffledTopics,
+            [...seenQuestions]
         );
-
-        const workerSeenQuestions = firstQuiz
-            ? [...seenQuestions, firstQuiz.question]
-            : seenQuestions;
-
-        console.log('\n================================');
-        console.log('[WORKER-1, WORKER-2 비동기 생성 시작]');
-        console.log('================================');
-
-        // WORKER-1: 남은 문제 중 2개를 즉시 비동기 생성
-        const worker1Promise = runWorker(
-            WORKERS[0],
-            worker1Topics,
-            workerSeenQuestions
-        );
-
-        // WORKER-1 시작 시점으로부터 30초 후 WORKER-2 시작
-        await new Promise(resolve => setTimeout(resolve, 42000));
-
-        // WORKER-2: 나머지 2개를 비동기 생성
-        const worker2Promise = runWorker(
-            WORKERS[1],
-            worker2Topics,
-            workerSeenQuestions
-        );
-
-        // 두 워커의 작업이 모두 끝날 때까지 대기
-        const workerResults = await Promise.all([
-            worker1Promise,
-            worker2Promise
-        ]);
-
-        // ----------------------------------
-        // 결과 통합
-        // ----------------------------------
-
-        MASTER_QUIZ_DATA = [
-            ...(firstQuiz ? [firstQuiz] : []),
-            ...workerResults.flat()
-        ];
 
         console.log(
             `[최종 결과] ${MASTER_QUIZ_DATA.length}/5개 생성 성공`
