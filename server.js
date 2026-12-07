@@ -241,8 +241,6 @@ async function generateSingleQuiz(topic, seenQuestions, worker, onFailure) {
 
         const parts = candidate.content.parts;
 
-        console.log(`[${worker.name}] 수신 파트: ${parts.length}`);
-
         // 1. text 속성이 있는 파트만 즉시 찾음 (thought는 알아서 무시됨)
         const textPart = parts.find(p => p.text);
 
