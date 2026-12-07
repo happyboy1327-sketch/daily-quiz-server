@@ -147,47 +147,43 @@ async function postWithRetry(
             ) {
                 let delay = 3000 * Math.pow(2, attempt)+ Math.random() * 1000;
 
-// 동시 503 발생 시 WORKER-2만 추가 지연
-if (simultaneous503 && worker.name === 'WORKER-2') {
-    delay += 8000;
-}
 
                 // 503 동시 발생 감지
-                if (status === 503) {
+if (status === 503) {
+    console.log('문법 정상')
 
-                    worker503Times[worker.name] = Date.now();
+    worker503Times[worker.name] = Date.now();
 
-                    // 상대 워커의 503 발생 여부 확인을 위해 2초 대기
-                    await new Promise(resolve =>
-                        setTimeout(resolve, 2000)
-                    );
+    // 상대 워커의 503 발생 여부 확인
+    await new Promise(resolve =>
+        setTimeout(resolve, 2000)
+    );
 
-                    const otherWorker =
-                        worker.name === 'WORKER-1'
-                            ? 'WORKER-2'
-                            : 'WORKER-1';
+    const otherWorker =
+        worker.name === 'WORKER-1'
+            ? 'WORKER-2'
+            : 'WORKER-1';
 
-                    const otherTime = worker503Times[otherWorker];
+    const otherTime = worker503Times[otherWorker];
 
-                    const simultaneous503 =
-                        otherTime > 0 &&
-                        Math.abs(
-                            worker503Times[worker.name] - otherTime
-                        ) <= 2000;
+    const simultaneous503 =
+        otherTime > 0 &&
+        Math.abs(
+            worker503Times[worker.name] - otherTime
+        ) <= 2000;
 
-                    // WORKER-2에만 추가 8초
-                    if (
-                        simultaneous503 &&
-                        worker.name === 'WORKER-2'
-                    ) {
-                        delay += 8000;
+    // WORKER-2에만 추가 8초
+    if (
+        simultaneous503 &&
+        worker.name === 'WORKER-2'
+    ) {
+        delay += 8000;
 
-                        console.warn(
-                            '[WORKER-2] 동시 503 감지: 추가 8초 지연'
-                        );
-                    }
-                }
-
+        console.warn(
+            '[WORKER-2] 동시 503 감지: 추가 8초 지연'
+        );
+    }
+}
                 console.warn(
                     `[${worker.name}] ${delay / 1000}초 후 재시도`
                 );
