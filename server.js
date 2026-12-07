@@ -444,7 +444,7 @@ app.post('/api/quiz', async (req, res) => {
         );
 
         // WORKER-1 시작 시점으로부터 30초 후 WORKER-2 시작
-        await new Promise(resolve => setTimeout(resolve, 30000));
+        await new Promise(resolve => setTimeout(resolve, 42000));
 
         // WORKER-2: 나머지 2개를 비동기 생성
         const worker2Promise = runWorker(
