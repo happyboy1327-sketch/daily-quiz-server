@@ -145,7 +145,7 @@ async function postWithRetry(
                 (status === 429 || status >= 500) &&
                 attempt < maxRetries
             ) {
-                let delay = 3000 * Math.pow(2, attempt)+ Math.random() * 1000;
+                let delay = 4000 * Math.pow(2, attempt)+ Math.random() * 1200;
 
 
                 // 503 동시 발생 감지
@@ -170,7 +170,7 @@ if (status === 503) {
         otherTime > 0 &&
         Math.abs(
             worker503Times[worker.name] - otherTime
-        ) <= 2000;
+        ) <= 5000;
 
     // WORKER-2에만 추가 8초
     if (
