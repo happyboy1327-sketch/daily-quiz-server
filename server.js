@@ -114,7 +114,7 @@ async function postWithRetry(
                     'Content-Type': 'application/json',
                     'x-goog-api-key': apiKey
                 },
-                timeout: 115000
+                timeout: 95000
             });
 
         } catch (err) {
@@ -145,7 +145,7 @@ async function postWithRetry(
                 (status === 429 || status >= 500) &&
                 attempt < maxRetries
             ) {
-                let delay = 5000 * Math.pow(2, attempt)+ Math.random() * 900;
+                let delay = 5000 * Math.pow(2, attempt)+ Math.random() * 1100;
 
 
                 // 503 동시 발생 감지
@@ -322,7 +322,7 @@ async function generateSingleQuiz(topic, seenQuestions, worker, onFailure) {
 const MAX_PARALLEL = 2;
 const NEXT_JOB_DELAY_MS = 16000;
 // 슬롯 시작 간격 (0이면 동시에 시작. 첫 503 동시 발생이 걱정되면 늘리기)
-const SLOT_START_STAGGER_MS = 25000;
+const SLOT_START_STAGGER_MS = 45000;
 
 // 병렬 처리에 사용할 워커 (슬롯 A = WORKER-1, 슬롯 B = WORKER-2)
 const POOL_WORKERS = [WORKERS[0], WORKERS[1]].slice(0, MAX_PARALLEL);
