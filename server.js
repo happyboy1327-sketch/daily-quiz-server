@@ -114,7 +114,7 @@ async function postWithRetry(
                     'Content-Type': 'application/json',
                     'x-goog-api-key': apiKey
                 },
-                timeout: 90000
+                timeout: 115000
             });
 
         } catch (err) {
@@ -169,7 +169,7 @@ if (status === 503) {
         otherTime > 0 &&
         Math.abs(
             worker503Times[worker.name] - otherTime
-        ) <= 4000;
+        ) <= 6000;
 
     // WORKER-2에만 추가 8초
     if (
