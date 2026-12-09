@@ -484,7 +484,7 @@ app.post('/api/quiz', async (req, res) => {
         MASTER_QUIZ_DATA = [];
 
         console.log('\n================================');
-        console.log(`[워커 풀 시작] 최대 ${MAX_PARALLEL}개 병렬 / 완료 후 ${NEXT_JOB_DELAY_MS / 1000}초 지연`);
+        console.log(`[워커 풀 시작] 최대 ${MAX_PARALLEL}개 병렬 / 완료 후 ${BASE_DELAY_MS / 1000}초 지연`);
         console.log('================================');
 
         // 5개 주제를 공유 큐에 넣고, 2개 슬롯이 징검다리식으로 처리
