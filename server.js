@@ -425,8 +425,6 @@ app.use(cors({
     ]
 }));
 
-// 브라우저의 사전 확인 요청(OPTIONS) 명시적 처리
-app.options('*', cors());
 
 app.use(express.json());
 
