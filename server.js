@@ -413,7 +413,21 @@ let MASTER_QUIZ_DATA = [];
 // 8. Express 설정
 // ==========================================
 
-app.use(cors());
+app.use(cors({
+    origin: '*', // 보안을 위해 실제 배포 후에는 'https://vercel.app'으로 변경 권장
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+    allowedHeaders: [
+        'Content-Type',
+        'Authorization',
+        'X-Requested-With',
+        'Accept',
+        'x-quiz-token' // 10번 정답 확인 API에서 사용 중인 커스텀 헤더 허용
+    ]
+}));
+
+// 브라우저의 사전 확인 요청(OPTIONS) 명시적 처리
+app.options('*', cors());
+
 app.use(express.json());
 
 // ==========================================
