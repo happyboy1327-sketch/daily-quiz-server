@@ -318,9 +318,11 @@ async function generateSingleQuiz(topic, seenQuestions, worker, onFailure) {
     }
 }
 
-// 동시에 돌릴 슬롯 수 / 한 문제를 끝낸 슬롯이 다음 문제를 시작하기 전 대기 시간
+// 동시에 돌릴 슬롯 수 / 대기 시간 설정
 const MAX_PARALLEL = 2;
-const NEXT_JOB_DELAY_MS = 18000;
+const BASE_DELAY_MS = 18000;      // 기본 대기 시간 (18초)
+const EXTENDED_DELAY_MS = 32000;  // 타 워커 작업 착수 감지 시 연장 대기 시간 (32초)
+
 // 슬롯 시작 간격 (0이면 동시에 시작. 첫 503 동시 발생이 걱정되면 늘리기)
 const SLOT_START_STAGGER_MS = 40000;
 
@@ -330,15 +332,14 @@ const POOL_WORKERS = [WORKERS[0], WORKERS[1]].slice(0, MAX_PARALLEL);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /**
- * 징검다리식 워커 풀
- * - 슬롯(워커)이 공유 큐에서 주제를 하나씩 꺼내 동시에 생성 (최대 MAX_PARALLEL개)
- * - 먼저 끝난 슬롯이 NEXT_JOB_DELAY_MS 대기 후 다음 주제를 가져감
- * - 남은 주제가 없으면 불필요하게 대기하지 않고 종료
- * - 결과는 완료 순서가 아니라 주제 순서(index)대로 반환
+ * 징검다리식 워커 풀 (동적 대기 시간 적용)
  */
 async function runWorkerPool(workers, topics, seenQuestions) {
     const queue = topics.map((topic, index) => ({ topic, index }));
     const results = new Array(topics.length).fill(null);
+
+    // 워커별로 가장 최근에 작업(API 요청)에 착수한 시각 기록
+    const lastJobStartTime = {};
 
     async function runSlot(worker, slotNo) {
         if (SLOT_START_STAGGER_MS > 0 && slotNo > 0) {
@@ -357,6 +358,9 @@ async function runWorkerPool(workers, topics, seenQuestions) {
         while (queue.length > 0) {
             const job = queue.shift();
 
+            // [핵심 1] 현재 워커가 작업에 착수한 시각을 기록
+            lastJobStartTime[worker.name] = Date.now();
+
             const result = await generateSingleQuiz(
                 job.topic,
                 seenQuestions,
@@ -365,17 +369,47 @@ async function runWorkerPool(workers, topics, seenQuestions) {
 
             if (result !== null) {
                 results[job.index] = result;
-                // 이후 시작하는 문제가 중복 질문을 만들지 않도록 공유
                 seenQuestions.push(result.question);
                 done++;
             }
 
-            // 남은 작업이 있을 때만 10초 지연 후 다음 문제로
+            // 남은 작업이 있을 때만 동적 대기 수행
             if (queue.length > 0) {
+                const waitStartTime = Date.now();
+                let targetDelay = BASE_DELAY_MS;
+                let isExtended = false;
+
                 console.log(
-                    `[${worker.name}] ${NEXT_JOB_DELAY_MS / 1000}초 대기 후 다음 문제 (남은 ${queue.length}개)`
+                    `[${worker.name}] 기본 ${BASE_DELAY_MS / 1000}초 대기 시작 (남은 ${queue.length}개)`
                 );
-                await sleep(NEXT_JOB_DELAY_MS);
+
+                // [핵심 2] 통째로 sleep하지 않고 0.5초마다 타 워커의 착수 여부를 감시
+                while (Date.now() - waitStartTime < targetDelay) {
+                    // 대기 도중 남은 작업이 다른 워커에 의해 모두 소진되었다면 즉시 대기 종료
+                    if (queue.length === 0) break;
+
+                    if (!isExtended) {
+                        // 본인이 대기를 시작한 시점(waitStartTime) 이후에 다른 워커가 작업을 시작했는지 확인
+                        const otherStartedDuringWait = Object.entries(lastJobStartTime).some(
+                            ([otherName, startTime]) =>
+                                otherName !== worker.name && startTime >= waitStartTime
+                        );
+
+                        if (otherStartedDuringWait) {
+                            targetDelay = EXTENDED_DELAY_MS;
+                            isExtended = true;
+                            console.warn(
+                                `[${worker.name}] 대기 중 타 워커 작업 착수 감지 -> 총 대기시간 ${EXTENDED_DELAY_MS / 1000}초로 연장`
+                            );
+                        }
+                    }
+
+                    // 남은 시간과 500ms 중 작은 값만큼 짧게 대기 후 재확인
+                    const remaining = targetDelay - (Date.now() - waitStartTime);
+                    if (remaining > 0) {
+                        await sleep(Math.min(500, remaining));
+                    }
+                }
             }
         }
 
