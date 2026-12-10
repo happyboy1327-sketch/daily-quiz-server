@@ -145,7 +145,7 @@ async function postWithRetry(
                 (status === 429 || status >= 500) &&
                 attempt < maxRetries
             ) {
-                let delay = 6000 * Math.pow(2, attempt)+ Math.random() * 200;
+                let delay = 5600 * Math.pow(2, attempt)+ Math.random() * 200;
 
 
                 // 503 동시 발생 감지
@@ -176,10 +176,10 @@ if (status === 503) {
         simultaneous503 &&
         worker.name === 'WORKER-2'
     ) {
-        delay += 3000;
+        delay += 3600;
 
         console.warn(
-            '[WORKER-2] 동시 503 감지: 추가 3초 지연'
+            '[WORKER-2] 동시 503 감지: 추가 3.6초 지연'
         );
     }
 }
