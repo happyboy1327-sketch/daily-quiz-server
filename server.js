@@ -114,7 +114,7 @@ async function postWithRetry(
                     'Content-Type': 'application/json',
                     'x-goog-api-key': apiKey
                 },
-                timeout: JSON.stringify(payload).includes('한글 맞춤법') ? 180000 : 100000
+                timeout: JSON.stringify(payload).includes('한글 맞춤법') ? 150000 : 100000
             });
 
         } catch (err) {
