@@ -145,7 +145,7 @@ async function postWithRetry(
                 (status === 429 || status >= 500) &&
                 attempt < maxRetries
             ) {
-                let delay = 5600 * Math.pow(2, attempt)+ Math.random() * 200;
+                let delay = 5533 * Math.pow(2, attempt)+ Math.random() * 200;
 
 
                 // 503 동시 발생 감지
@@ -247,10 +247,6 @@ async function generateSingleQuiz(topic, seenQuestions, worker, onFailure) {
             if (p.text) {
                 console.log(`[${worker.name}] Part ${i} (text) 발견`);
                 textPart = p;
-            }
-
-            if (p.thought) {
-                console.log(`[${worker.name}] Part ${i} (thought) 발견`);
             }
 
             if (p.functionCall) {
