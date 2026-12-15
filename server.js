@@ -111,7 +111,7 @@ async function postWithRetry(
     maxRetries = 2
 ) {
     // 누적 400 이상 에러가 7번 이상 발생했으면 최대 재시도 횟수를 1회로 축소
-    const effectiveMaxRetries = http4xxPlusErrorCount >= 7
+    const effectiveMaxRetries = http4xxPlusErrorCount >= 4
         ? Math.min(maxRetries, 1)
         : maxRetries;
 
