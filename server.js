@@ -129,9 +129,9 @@ async function postWithRetry(
             const status = err.response?.status;
 
             // 400 이상의 모든 HTTP 에러 카운트 증가
-            if (typeof status === 'number' && status >= 400) {
+            if (typeof status === 'number' && status >= 400 && status == 'undefined') {
                 http4xxPlusErrorCount++;
-                if (http4xxPlusErrorCount === 7) {
+                if (http4xxPlusErrorCount === 4) {
                     console.warn(
                         `[RETRY POLICY] 400 이상 에러 누적 ${http4xxPlusErrorCount}회 도달 -> 이후 최대 재시도 횟수를 1회로 축소합니다.`
                     );
@@ -162,7 +162,7 @@ async function postWithRetry(
             });
 
             // 현재 요청 도중 7회에 도달했을 수 있으므로 매 실패 시점마다 재계산
-            const currentMaxRetries = http4xxPlusErrorCount >= 7
+            const currentMaxRetries = http4xxPlusErrorCount >= 4
                 ? Math.min(maxRetries, 1)
                 : maxRetries;
 
