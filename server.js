@@ -100,6 +100,9 @@ const worker503Times = {
     'WORKER-2': 0
 };
 
+// 400 이상 HTTP 에러 누적 카운터 (7회 이상 시 재시도 1회로 축소)
+let http4xxPlusErrorCount = 0;
+
 async function postWithRetry(
     url,
     payload,
@@ -107,7 +110,12 @@ async function postWithRetry(
     worker,
     maxRetries = 2
 ) {
-    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    // 누적 400 이상 에러가 7번 이상 발생했으면 최대 재시도 횟수를 1회로 축소
+    const effectiveMaxRetries = http4xxPlusErrorCount >= 7
+        ? Math.min(maxRetries, 1)
+        : maxRetries;
+
+    for (let attempt = 0; attempt <= effectiveMaxRetries; attempt++) {
         try {
             return await axios.post(url, payload, {
                 headers: {
@@ -120,71 +128,87 @@ async function postWithRetry(
         } catch (err) {
             const status = err.response?.status;
 
+            // 400 이상의 모든 HTTP 에러 카운트 증가
+            if (typeof status === 'number' && status >= 400) {
+                http4xxPlusErrorCount++;
+                if (http4xxPlusErrorCount === 7) {
+                    console.warn(
+                        `[RETRY POLICY] 400 이상 에러 누적 ${http4xxPlusErrorCount}회 도달 -> 이후 최대 재시도 횟수를 1회로 축소합니다.`
+                    );
+                }
+            }
+
             console.error('[GEMINI API DEBUG]', {
-    timestamp: new Date().toISOString(),
-    attempt: attempt + 1,
-    url,
-    model: url.split('/models/')[1]?.split(':')[0],
-    status,
-    axiosCode: err.code,
-    responseStatus: err.response?.statusText,
-    errorStatus: err.response?.data?.error?.status,
-    errorMessage: err.response?.data?.error?.message,
-    errorCode: err.response?.data?.error?.code,
-    responseHeaders: {
-        requestId:
-            err.response?.headers?.['x-request-id'] ||
-            err.response?.headers?.['request-id'] ||
-            err.response?.headers?.['x-goog-request-id'],
-        retryAfter: err.response?.headers?.['retry-after']
-    },
-    payloadBytes: Buffer.byteLength(JSON.stringify(payload), 'utf8')
-});
+                timestamp: new Date().toISOString(),
+                attempt: attempt + 1,
+                maxRetriesApplied: effectiveMaxRetries,
+                http4xxPlusErrorCount,
+                url,
+                model: url.split('/models/')[1]?.split(':')[0],
+                status,
+                axiosCode: err.code,
+                responseStatus: err.response?.statusText,
+                errorStatus: err.response?.data?.error?.status,
+                errorMessage: err.response?.data?.error?.message,
+                errorCode: err.response?.data?.error?.code,
+                responseHeaders: {
+                    requestId:
+                        err.response?.headers?.['x-request-id'] ||
+                        err.response?.headers?.['request-id'] ||
+                        err.response?.headers?.['x-goog-request-id'],
+                    retryAfter: err.response?.headers?.['retry-after']
+                },
+                payloadBytes: Buffer.byteLength(JSON.stringify(payload), 'utf8')
+            });
+
+            // 현재 요청 도중 7회에 도달했을 수 있으므로 매 실패 시점마다 재계산
+            const currentMaxRetries = http4xxPlusErrorCount >= 7
+                ? Math.min(maxRetries, 1)
+                : maxRetries;
 
             if (
                 (status === 429 || status >= 500) &&
-                attempt < maxRetries
+                attempt < currentMaxRetries
             ) {
-                let delay = 5533 * Math.pow(2, attempt)+ Math.random() * 200;
-
+                let delay = 5533 * Math.pow(2, attempt) + Math.random() * 200;
 
                 // 503 동시 발생 감지
-if (status === 503) {
+                if (status === 503) {
+                    worker503Times[worker.name] = Date.now();
 
-    worker503Times[worker.name] = Date.now();
+                    // 상대 워커의 503 발생 여부 확인
+                    await new Promise(resolve =>
+                        setTimeout(resolve, 2000)
+                    );
 
-    // 상대 워커의 503 발생 여부 확인
-    await new Promise(resolve =>
-        setTimeout(resolve, 2000)
-    );
+                    const otherWorker =
+                        worker.name === 'WORKER-1'
+                            ? 'WORKER-2'
+                            : 'WORKER-1';
 
-    const otherWorker =
-        worker.name === 'WORKER-1'
-            ? 'WORKER-2'
-            : 'WORKER-1';
+                    const otherTime = worker503Times[otherWorker];
 
-    const otherTime = worker503Times[otherWorker];
+                    const simultaneous503 =
+                        otherTime > 0 &&
+                        Math.abs(
+                            worker503Times[worker.name] - otherTime
+                        ) <= 5000;
 
-    const simultaneous503 =
-        otherTime > 0 &&
-        Math.abs(
-            worker503Times[worker.name] - otherTime
-        ) <= 5000;
+                    // WORKER-2에만 추가 지연
+                    if (
+                        simultaneous503 &&
+                        worker.name === 'WORKER-2'
+                    ) {
+                        delay += 3600;
 
-    // WORKER-2에만 추가 8초
-    if (
-        simultaneous503 &&
-        worker.name === 'WORKER-2'
-    ) {
-        delay += 3600;
+                        console.warn(
+                            '[WORKER-2] 동시 503 감지: 추가 3.6초 지연'
+                        );
+                    }
+                }
 
-        console.warn(
-            '[WORKER-2] 동시 503 감지: 추가 3.6초 지연'
-        );
-    }
-}
                 console.warn(
-                    `[${worker.name}] ${delay / 1000}초 후 재시도`
+                    `[${worker.name}] ${delay / 1000}초 후 재시도 (현재 누적 400+ 에러: ${http4xxPlusErrorCount}회)`
                 );
 
                 await new Promise(resolve =>
