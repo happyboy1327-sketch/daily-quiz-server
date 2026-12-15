@@ -100,7 +100,7 @@ const worker503Times = {
     'WORKER-2': 0
 };
 
-// 400 이상 HTTP 에러 누적 카운터 (7회 이상 시 재시도 1회로 축소)
+// 400 이상 HTTP 에러 및 타임아웃 누적 카운터 (4회 이상 시 재시도 1회로 축소)
 let http4xxPlusErrorCount = 0;
 
 async function postWithRetry(
@@ -110,7 +110,7 @@ async function postWithRetry(
     worker,
     maxRetries = 2
 ) {
-    // 누적 400 이상 에러가 7번 이상 발생했으면 최대 재시도 횟수를 1회로 축소
+    // 누적 에러가 4번 이상 발생했으면 최대 재시도 횟수를 1회로 축소
     const effectiveMaxRetries = http4xxPlusErrorCount >= 4
         ? Math.min(maxRetries, 1)
         : maxRetries;
@@ -128,12 +128,12 @@ async function postWithRetry(
         } catch (err) {
             const status = err.response?.status;
 
-            // 400 이상의 모든 HTTP 에러 카운트 증가
-            if (typeof status === 'number' && status >= 400 && status == 'undefined') {
+            // 400 이상의 모든 HTTP 에러 및 타임아웃(status === undefined) 카운트 증가
+            if ((typeof status === 'number' && status >= 400) || status === undefined) {
                 http4xxPlusErrorCount++;
                 if (http4xxPlusErrorCount === 4) {
                     console.warn(
-                        `[RETRY POLICY] 400 이상 에러 누적 ${http4xxPlusErrorCount}회 도달 -> 이후 최대 재시도 횟수를 1회로 축소합니다.`
+                        `[RETRY POLICY] 에러 누적 ${http4xxPlusErrorCount}회 도달 -> 이후 최대 재시도 횟수를 1회로 축소합니다.`
                     );
                 }
             }
@@ -161,7 +161,7 @@ async function postWithRetry(
                 payloadBytes: Buffer.byteLength(JSON.stringify(payload), 'utf8')
             });
 
-            // 현재 요청 도중 7회에 도달했을 수 있으므로 매 실패 시점마다 재계산
+            // 현재 요청 도중 4회에 도달했을 수 있으므로 매 실패 시점마다 재계산
             const currentMaxRetries = http4xxPlusErrorCount >= 4
                 ? Math.min(maxRetries, 1)
                 : maxRetries;
