@@ -344,7 +344,7 @@ const BASE_DELAY_MS = 19000;      // 기본 대기 시간 (18초)
 const EXTENDED_DELAY_MS = 34000;  // 타 워커 작업 착수 감지 시 연장 대기 시간 (34초)
 
 // 슬롯 시작 간격 (0이면 동시에 시작. 첫 503 동시 발생이 걱정되면 늘리기)
-const SLOT_START_STAGGER_MS = 38000;
+const SLOT_START_STAGGER_MS = 42550;
 
 // 병렬 처리에 사용할 워커 (슬롯 A = WORKER-1, 슬롯 B = WORKER-2)
 const POOL_WORKERS = [WORKERS[0], WORKERS[1]].slice(0, MAX_PARALLEL);
