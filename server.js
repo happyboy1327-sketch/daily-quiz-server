@@ -231,8 +231,7 @@ async function generateSingleQuiz(
         return null;
     }
 
-    const API_URL =
-        `https://googleapis.com{worker.model}:generateContent`;
+    const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${worker.model}:generateContent`;
 
     try {
         const payload = createQuizPayload(topic, seenQuestions);
