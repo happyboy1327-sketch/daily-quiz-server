@@ -352,14 +352,25 @@ const POOL_WORKERS = [WORKERS[0], WORKERS[1]].slice(0, MAX_PARALLEL);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /**
- * 징검다리식 워커 풀 (동적 대기 시간 적용)
+ * 징검다리식 워커 풀 (실패 작업 타 워커 이관 및 동적 대기 시간 적용)
  */
 async function runWorkerPool(workers, topics, seenQuestions) {
-    const queue = topics.map((topic, index) => ({ topic, index }));
-    const results = new Array(topics.length).fill(null);
+    // 각 작업에 시도 횟수(attempts)와 직전 실패 워커(failedBy) 기록
+    const queue = topics.map((topic, index) => ({
+        topic,
+        index,
+        attempts: 0,
+        failedBy: null
+    }));
 
-    // 워커별로 가장 최근에 작업(API 요청)에 착수한 시각 기록
+    const results = new Array(topics.length).fill(null);
     const lastJobStartTime = {};
+
+    // 현재 워커들이 처리 중인 작업 수 (마지막 1문제 실패 시 타 워커가 퇴근하지 않고 기다리게 함)
+    let activeJobs = 0;
+
+    // 문제당 타 워커로 넘겨 재시도할 최대 추가 횟수 (1 = 최초 1회 + 다른 워커 1회)
+    const MAX_REASSIGN_ATTEMPTS = 1;
 
     async function runSlot(worker, slotNo) {
         if (SLOT_START_STAGGER_MS > 0 && slotNo > 0) {
@@ -375,10 +386,22 @@ async function runWorkerPool(workers, topics, seenQuestions) {
 
         let done = 0;
 
-        while (queue.length > 0) {
-            const job = queue.shift();
+        // 큐에 작업이 있거나, 다른 워커가 아직 작업 중이면(실패해서 돌아올 수 있으므로) 대기 유지
+        while (queue.length > 0 || activeJobs > 0) {
+            // 본인이 방금 실패한 작업이 아닌 것 우선 탐색 (활성 워커가 1개뿐일 때는 예외 허용)
+            const activeWorkerCount = workers.filter(w => Boolean(w.apiKey)).length;
+            const jobIndex = queue.findIndex(
+                item => item.failedBy !== worker.name || activeWorkerCount <= 1
+            );
 
-            // [핵심 1] 현재 워커가 작업에 착수한 시각을 기록
+            // 당장 내가 가져갈 작업은 없지만 다른 워커가 마지막 문제를 처리 중일 때 대기
+            if (jobIndex === -1) {
+                await sleep(500);
+                continue;
+            }
+
+            const [job] = queue.splice(jobIndex, 1);
+            activeJobs++;
             lastJobStartTime[worker.name] = Date.now();
 
             const result = await generateSingleQuiz(
@@ -387,14 +410,29 @@ async function runWorkerPool(workers, topics, seenQuestions) {
                 worker
             );
 
+            activeJobs--;
+
             if (result !== null) {
                 results[job.index] = result;
                 seenQuestions.push(result.question);
                 done++;
+            } else if (job.attempts < MAX_REASSIGN_ATTEMPTS) {
+                // 실패 시 시도 횟수를 늘리고 직전 실패 워커를 기록한 뒤 큐에 재삽입
+                job.attempts++;
+                job.failedBy = worker.name;
+                queue.push(job);
+                console.warn(
+                    `[${worker.name}] '${job.topic}' 생성 실패 -> 다른 워커로 작업 이관 (재할당 ${job.attempts}/${MAX_REASSIGN_ATTEMPTS})`
+                );
+            } else {
+                console.error(
+                    `[${worker.name}] '${job.topic}' 최종 실패 (최대 재할당 횟수 초과)`
+                );
             }
 
-            // 남은 작업이 있을 때만 동적 대기 수행
-            if (queue.length > 0) {
+            // 큐에 다른 워커가 처리할 남은 작업이 있을 때만 동적 대기 수행
+            const hasRemainingForSelf = queue.some(item => item.failedBy !== worker.name);
+            if (hasRemainingForSelf) {
                 const waitStartTime = Date.now();
                 let targetDelay = BASE_DELAY_MS;
                 let isExtended = false;
@@ -403,13 +441,10 @@ async function runWorkerPool(workers, topics, seenQuestions) {
                     `[${worker.name}] 기본 ${BASE_DELAY_MS / 1000}초 대기 시작 (남은 ${queue.length}개)`
                 );
 
-                // [핵심 2] 통째로 sleep하지 않고 0.5초마다 타 워커의 착수 여부를 감시
                 while (Date.now() - waitStartTime < targetDelay) {
-                    // 대기 도중 남은 작업이 다른 워커에 의해 모두 소진되었다면 즉시 대기 종료
-                    if (queue.length === 0) break;
+                    if (queue.length === 0 && activeJobs === 0) break;
 
                     if (!isExtended) {
-                        // 본인이 대기를 시작한 시점(waitStartTime) 이후에 다른 워커가 작업을 시작했는지 확인
                         const otherStartedDuringWait = Object.entries(lastJobStartTime).some(
                             ([otherName, startTime]) =>
                                 otherName !== worker.name && startTime >= waitStartTime
@@ -424,7 +459,6 @@ async function runWorkerPool(workers, topics, seenQuestions) {
                         }
                     }
 
-                    // 남은 시간과 500ms 중 작은 값만큼 짧게 대기 후 재확인
                     const remaining = targetDelay - (Date.now() - waitStartTime);
                     if (remaining > 0) {
                         await sleep(Math.min(600, remaining));
