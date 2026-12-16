@@ -384,7 +384,7 @@ async function runWorkerPool(workers, topics, seenQuestions) {
             );
 
             if (jobIndex === -1) {
-                await sleep(300);
+                await sleep(400);
                 continue;
             }
 
