@@ -122,7 +122,7 @@ async function postWithRetry(
                     'Content-Type': 'application/json',
                     'x-goog-api-key': apiKey
                 },
-                timeout: JSON.stringify(payload).includes('한글 맞춤법') ? 142000 : 106600
+                timeout: JSON.stringify(payload).includes('한글 맞춤법') ? 142000 : 110000
             });
 
         } catch (err) {
@@ -170,7 +170,7 @@ async function postWithRetry(
                 (status === 429 || status >= 500) &&
                 attempt < currentMaxRetries
             ) {
-                let delay = 5533 * Math.pow(2, attempt) + Math.random() * 200;
+                let delay = 5200 * Math.pow(2, attempt) + Math.random() * 380;
 
                 // 503 동시 발생 감지
                 if (status === 503) {
@@ -192,7 +192,7 @@ async function postWithRetry(
                         otherTime > 0 &&
                         Math.abs(
                             worker503Times[worker.name] - otherTime
-                        ) <= 5000;
+                        ) <= 6000;
 
                     // WORKER-2에만 추가 지연
                     if (
