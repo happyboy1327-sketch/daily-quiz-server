@@ -123,7 +123,7 @@ async function postWithRetry(
                     'Content-Type': 'application/json',
                     'x-goog-api-key': apiKey
                 },
-                timeout: JSON.stringify(payload).includes('한글 맞춤법') ? 142000 : 110000
+                timeout: JSON.stringify(payload).includes('한글 맞춤법') ? 142000 : 115000
             });
 
         } catch (err) {
@@ -538,6 +538,9 @@ app.use(express.json());
 app.post('/api/quiz', async (req, res) => {
 
     try {
+        console.log('5초 후 문부팅');
+        await new Promise(resolve => setTimeout(resolve, 5000));
+        
         const history = Array.isArray(req.body?.history)
             ? req.body.history
             : [];
