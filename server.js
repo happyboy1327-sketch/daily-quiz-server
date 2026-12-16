@@ -429,19 +429,20 @@ async function runWorkerPool(workers, topics, seenQuestions) {
                 seenQuestions.push(result.question);
                 done++;
             } else if (
-    queue.length === 1 &&
-    job.attempts < MAX_REASSIGN_ATTEMPTS
+    job.index === topics.length - 1 &&
+    job.attempts < MAX_REASSIGN_ATTEMPTS &&
+    workers.some(w => w.apiKey && w.name !== worker.name)
 ) {
     job.attempts++;
     job.failedBy = worker.name;
     queue.push(job);
 
     console.warn(
-        `[${worker.name}] 마지막 문제인 '${job.topic}' 생성 실패 -> 다른 워커로 작업 이관 (재할당 ${job.attempts}/${MAX_REASSIGN_ATTEMPTS})`
+        `[${worker.name}] 마지막 문제 '${job.topic}' 생성 실패 -> 다른 워커로 이관 (재할당 ${job.attempts}/${MAX_REASSIGN_ATTEMPTS})`
     );
 } else {
     console.error(
-        `[${worker.name}] '${job.topic}' 최종 실패 (다른 워커에서도 실패하여 생성 포기)`
+        `[${worker.name}] '${job.topic}' 최종 실패 (이관 조건 미충족 또는 재할당 횟수 초과)`
     );
 }
             // 큐에 다른 워커가 처리할 남은 작업이 있을 때만 동적 대기 수행
