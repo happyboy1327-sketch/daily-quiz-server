@@ -428,7 +428,7 @@ async function runWorkerPool(workers, topics, seenQuestions) {
                 results[job.index] = result;
                 seenQuestions.push(result.question);
                 done++;
-            } else if ((queue.length == 1) && (job.attempts == 1) ) {
+            } else if ((queue.length == 1) && (job.attempts > 1) ) {
                 // 실패 시 시도 횟수를 늘리고 직전 실패 워커를 기록한 뒤 큐에 재삽입
                 job.attempts++;
                 job.failedBy = worker.name;
