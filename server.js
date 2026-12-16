@@ -436,7 +436,7 @@ async function runWorkerPool(workers, topics, seenQuestions) {
     job.attempts++;
     job.failedBy = worker.name;
                 
-    await sleep(550)
+    await sleep(5500)
                 
     queue.push(job);
 
