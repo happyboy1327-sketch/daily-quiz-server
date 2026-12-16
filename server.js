@@ -231,7 +231,8 @@ async function generateSingleQuiz(
         return null;
     }
 
-    const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${worker.model}:generateContent`;
+    const API_URL =
+        `https://googleapis.com{worker.model}:generateContent`;
 
     try {
         const payload = createQuizPayload(topic, seenQuestions);
@@ -383,7 +384,7 @@ async function runWorkerPool(workers, topics, seenQuestions) {
             );
 
             if (jobIndex === -1) {
-                await sleep(400);
+                await sleep(300);
                 continue;
             }
 
