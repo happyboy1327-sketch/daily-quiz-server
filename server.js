@@ -351,10 +351,10 @@ async function generateSingleQuiz(topic, seenQuestions, worker, onFailure, isLas
 // 동시에 돌릴 슬롯 수 / 대기 시간 설정
 const MAX_PARALLEL = 2;
 const BASE_DELAY_MS = 19000;      // 기본 대기 시간 (18초)
-const EXTENDED_DELAY_MS = 34000;  // 타 워커 작업 착수 감지 시 연장 대기 시간 (34초)
+const EXTENDED_DELAY_MS = 35000;  // 타 워커 작업 착수 감지 시 연장 대기 시간 (34초)
 
 // 슬롯 시작 간격 (0이면 동시에 시작. 첫 503 동시 발생이 걱정되면 늘리기)
-const SLOT_START_STAGGER_MS = 42550;
+const SLOT_START_STAGGER_MS = 43550;
 
 // 병렬 처리에 사용할 워커 (슬롯 A = WORKER-1, 슬롯 B = WORKER-2)
 const POOL_WORKERS = [WORKERS[0], WORKERS[1]].slice(0, MAX_PARALLEL);
@@ -435,6 +435,9 @@ async function runWorkerPool(workers, topics, seenQuestions) {
 ) {
     job.attempts++;
     job.failedBy = worker.name;
+                
+    await sleep(550)
+                
     queue.push(job);
 
     console.warn(
@@ -538,8 +541,6 @@ app.use(express.json());
 app.post('/api/quiz', async (req, res) => {
 
     try {
-        console.log('5초 후 문부팅');
-        await new Promise(resolve => setTimeout(resolve, 5000));
         
         const history = Array.isArray(req.body?.history)
             ? req.body.history
