@@ -428,14 +428,6 @@ async function runWorkerPool(workers, topics, seenQuestions) {
                 results[job.index] = result;
                 seenQuestions.push(result.question);
                 done++;
-            } else if (job.attempts < MAX_REASSIGN_ATTEMPTS) {
-                // 실패 시 시도 횟수를 늘리고 직전 실패 워커를 기록한 뒤 큐에 재삽입
-                job.attempts++;
-                job.failedBy = worker.name;
-                queue.push(job);
-                console.warn(
-                    `[${worker.name}] '${job.topic}' 생성 실패 -> 다른 워커로 작업 이관 (재할당 ${job.attempts}/${MAX_REASSIGN_ATTEMPTS})`
-                );
             } else {
                 console.error(
                     `[${worker.name}] '${job.topic}' 최종 실패 (다른 워커에서도 실패하여 생성 포기)`
