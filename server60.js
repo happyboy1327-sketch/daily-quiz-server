@@ -35,9 +35,10 @@ app.post("/api/quiz", async (req, res) => {
             parts: [
               {
                 text:
-                  "사실 검증이 끝난 상식 퀴즈 4문항을 만들어 JSON으로만 답하세요. " +
-                  "4문항의 주제는 각각 달라야 합니다. " +
-                  '형식: {"questions":[{"topic":"주제","question":"질문","options":["보기1","보기2","보기3","보기4"],"answerIndex":0,"explanation":"해설"}]}'
+  "사실 검증이 끝난 상식 퀴즈 4문항을 만들어 JSON으로만 답하세요. " +
+  "설명, 머리말, 불릿(*), 마크다운 코드블록 없이 오직 JSON 객체만 출력하세요. " +
+  "4문항의 주제는 각각 달라야 합니다. " +
+  '형식: {"questions":[{"topic":"주제","question":"질문","options":["보기1","보기2","보기3","보기4"],"answerIndex":0,"explanation":"해설"}]}'
               }
             ]
           }
@@ -50,14 +51,28 @@ app.post("/api/quiz", async (req, res) => {
 
     if (!upstream.ok) {
       const errText = await upstream.text();
-      return res.status(502).json({ error: `[서버 오류] 업스트림 HTTP ${upstream.status}: ${errText}` });
+      console.error("[서버 오류] 업스트림 실패:", upstream.status, errText);
+      return res.status(502).json({
+        error: `[서버 오류] 업스트림 HTTP ${upstream.status}`,
+        detail: errText.slice(0, 500)
+      });
     }
 
     const raw = await upstream.json();
-    let text = raw?.candidates?.[0]?.content?.parts?.[0]?.text ?? raw?.text ?? "";
-    text = text.replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
+const parts = raw?.candidates?.[0]?.content?.parts ?? [];
+let text = parts.map((p) => p?.text ?? "").join("\n").trim();
 
-    const parsed = JSON.parse(text);
+// 마크다운 코드블록 제거
+text = text.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim();
+
+// 앞뒤에 붙은 불필요한 설명/불릿을 잘라내고 첫 '{'부터 마지막 '}'까지만 추출
+const firstBrace = text.indexOf("{");
+const lastBrace = text.lastIndexOf("}");
+if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
+  text = text.slice(firstBrace, lastBrace + 1);
+}
+
+const parsed = JSON.parse(text);
 
     if (!Array.isArray(parsed?.questions) || parsed.questions.length !== 4) {
       return res.status(502).json({ error: "[서버 오류] 4문항 형식이 아닙니다." });
