@@ -192,7 +192,7 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
     }
 
     const API_URL =
-        `https://generativelanguage.googleapis.com/v1beta/models/${worker.model}:generateContent`;
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(worker.model)}:generateContent`;
 
     try {
         const payload = createQuizPayload(topic);
