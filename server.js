@@ -103,8 +103,6 @@ const worker503Times = {
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // 400 이상 HTTP 에러 및 타임아웃 누적 카운터 (4회 이상 시 재시도 1회로 축소)
-let http4xxPlusErrorCount = 0;
-
 async function postWithRetry(
     url,
     payload,
@@ -113,15 +111,10 @@ async function postWithRetry(
     maxRetries = 2,
     isLastProblem = false
 ) {
-    // 누적 에러가 4번 이상 발생했으면 최대 재시도 횟수를 1회로 축소
-    const effectiveMaxRetries = http4xxPlusErrorCount >= 4
-        ? Math.min(maxRetries, 1)
-        : maxRetries;
-
-    for (let attempt = 0; attempt <= effectiveMaxRetries; attempt++) {
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
         try {
             await sleep(1500);
-            
+
             return await axios.post(url, payload, {
                 headers: {
                     'Content-Type': 'application/json',
@@ -133,28 +126,15 @@ async function postWithRetry(
         } catch (err) {
             const status = err.response?.status;
 
-            // 마지막(5번째) 문제는 503 발생 즉시 현재 워커의 재시도를 중단하고
-            // 워커 풀에 실패를 반환해 다른 워커가 한 번 이어받도록 한다.
             if (isLastProblem && status === 503) {
                 console.warn(`[${worker.name}] 마지막 문제 503 발생: 즉시 다른 워커로 이관`);
                 throw err;
             }
 
-            // 400 이상의 모든 HTTP 에러 및 타임아웃(status === undefined) 카운트 증가
-            if ((typeof status === 'number' && status >= 400) || status === undefined) {
-                http4xxPlusErrorCount++;
-                if (http4xxPlusErrorCount === 4) {
-                    console.warn(
-                        `[RETRY POLICY] 에러 누적 ${http4xxPlusErrorCount}회 도달 -> 이후 최대 재시도 횟수를 1회로 축소합니다.`
-                    );
-                }
-            }
-
             console.error('[GEMINI API DEBUG]', {
                 timestamp: new Date().toISOString(),
                 attempt: attempt + 1,
-                maxRetriesApplied: effectiveMaxRetries,
-                http4xxPlusErrorCount,
+                maxRetries,
                 url,
                 model: url.split('/models/')[1]?.split(':')[0],
                 status,
@@ -173,60 +153,28 @@ async function postWithRetry(
                 payloadBytes: Buffer.byteLength(JSON.stringify(payload), 'utf8')
             });
 
-            // 현재 요청 도중 4회에 도달했을 수 있으므로 매 실패 시점마다 재계산
-            const currentMaxRetries = http4xxPlusErrorCount >= 4
-                ? Math.min(maxRetries, 1)
-                : maxRetries;
-
-            if (
-                (status === 429 || status >= 500) &&
-                attempt < currentMaxRetries
-            ) {
+            if ((status === 429 || status >= 500) && attempt < maxRetries) {
                 let delay = 5200 * Math.pow(2, attempt) + Math.random() * 380;
 
-                // 503 동시 발생 감지
                 if (status === 503) {
                     worker503Times[worker.name] = Date.now();
-
-                    // 상대 워커의 503 발생 여부 확인
-                    await new Promise(resolve =>
-                        setTimeout(resolve, 2000)
-                    );
+                    await sleep(2000);
 
                     const otherWorker =
-                        worker.name === 'WORKER-1'
-                            ? 'WORKER-2'
-                            : 'WORKER-1';
-
+                        worker.name === 'WORKER-1' ? 'WORKER-2' : 'WORKER-1';
                     const otherTime = worker503Times[otherWorker];
-
                     const simultaneous503 =
                         otherTime > 0 &&
-                        Math.abs(
-                            worker503Times[worker.name] - otherTime
-                        ) <= 6000;
+                        Math.abs(worker503Times[worker.name] - otherTime) <= 6000;
 
-                    // WORKER-2에만 추가 지연
-                    if (
-                        simultaneous503 &&
-                        worker.name === 'WORKER-2'
-                    ) {
+                    if (simultaneous503 && worker.name === 'WORKER-2') {
                         delay += 3600;
-
-                        console.warn(
-                            '[WORKER-2] 동시 503 감지: 추가 3.6초 지연'
-                        );
+                        console.warn('[WORKER-2] 동시 503 감지: 추가 3.6초 지연');
                     }
                 }
 
-                console.warn(
-                    `[${worker.name}] ${delay / 1000}초 후 재시도 (현재 누적 400+ 에러: ${http4xxPlusErrorCount}회)`
-                );
-
-                await new Promise(resolve =>
-                    setTimeout(resolve, delay)
-                );
-
+                console.warn(`[${worker.name}] ${delay / 1000}초 후 재시도 (${attempt + 1}/${maxRetries})`);
+                await sleep(delay);
                 continue;
             }
 
@@ -234,7 +182,6 @@ async function postWithRetry(
         }
     }
 }
-
 // ==========================================
 // 5. 개별 퀴즈 생성
 // ==========================================
@@ -377,6 +324,8 @@ async function runWorkerPool(workers, topics) {
     // 현재 워커들이 처리 중인 작업 수 (마지막 1문제 실패 시 타 워커가 퇴근하지 않고 기다리게 함)
     let activeJobs = 0;
 
+    let runningWorkers = workers.filter(w => w.apiKey).length;
+
     // 문제당 타 워커로 넘겨 재시도할 최대 추가 횟수 (1 = 최초 1회 + 다른 워커 1회)
     const MAX_REASSIGN_ATTEMPTS = 1;
 
@@ -397,10 +346,11 @@ async function runWorkerPool(workers, topics) {
         // 큐에 작업이 있거나, 다른 워커가 아직 작업 중이면(실패해서 돌아올 수 있으므로) 대기 유지
         while (queue.length > 0 || activeJobs > 0) {
             // 본인이 방금 실패한 작업이 아닌 것 우선 탐색 (활성 워커가 1개뿐일 때는 예외 허용)
-            const activeWorkerCount = workers.filter(w => Boolean(w.apiKey)).length;
-            const jobIndex = queue.findIndex(
-                item => item.failedBy !== worker.name || activeWorkerCount <= 1
-            );
+            
+            const jobIndex = queue.findIndex(item =>
+    (item.notBefore ?? 0) <= Date.now() &&
+    (item.failedBy !== worker.name || runningWorkers <= 1)
+);
 
             // 당장 내가 가져갈 작업은 없지만 다른 워커가 마지막 문제를 처리 중일 때 대기
             if (jobIndex === -1) {
@@ -413,27 +363,23 @@ async function runWorkerPool(workers, topics) {
             lastJobStartTime[worker.name] = Date.now();
 
             const result = await generateSingleQuiz(
-                job.topic,
-                worker,
-                undefined,
-                job.index === topics.length - 1
-            );
+    job.topic,
+    worker,
+    undefined,
+    job.index === topics.length - 1
+);
 
-            activeJobs--;
-
-            if (result !== null) {
-                results[job.index] = result;
-                done++;
-            } else if (
+if (result !== null) {
+    results[job.index] = result;
+    done++;
+} else if (
     job.index === topics.length - 1 &&
     job.attempts < MAX_REASSIGN_ATTEMPTS &&
     workers.some(w => w.apiKey && w.name !== worker.name)
 ) {
     job.attempts++;
     job.failedBy = worker.name;
-                
-    await sleep(5500)
-                
+    job.notBefore = Date.now() + 5500;
     queue.push(job);
 
     console.warn(
@@ -444,6 +390,8 @@ async function runWorkerPool(workers, topics) {
         `[${worker.name}] '${job.topic}' 최종 실패 (이관 조건 미충족 또는 재할당 횟수 초과)`
     );
 }
+
+activeJobs--;   // 재투입까지 끝난 뒤에 감소
             // 큐에 다른 워커가 처리할 남은 작업이 있을 때만 동적 대기 수행
             const hasRemainingForSelf = queue.some(item => item.failedBy !== worker.name);
             if (hasRemainingForSelf) {
@@ -480,7 +428,7 @@ async function runWorkerPool(workers, topics) {
                 }
             }
         }
-
+        runningWorkers--;
         console.log(`[${worker.name}] 슬롯 종료: ${done}개 성공`);
     }
 
