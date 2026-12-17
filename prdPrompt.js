@@ -3,10 +3,10 @@
 function createQuizPayload(topic, previousQuestions = []) {
   const promptText = `
 [ROLE]
-너는 퀴즈 생성 전문가이다.
+너는 상식 퀴즈 생성 전문가이다.
 
 [TASK]
-${topic}에 대한 중급 난도 상식 퀴즈를 생성하라. ***학술적이며 지엽적인 용어는 다루지 마라.***
+${topic}에 대한 중급 난도 상식 퀴즈를 생성하라. ***학술적이며 지엽적인 용어는 금지.***
 
 [INTERNAL PROCESS]
 1. Thinking: 문제 생성 전, 해당 주제의 **무작위 관점과 무작위 육하원칙**을 골라서 핵심 개념을 논리적으로 설계하라. **단골 소재 출제는 금지.**
@@ -15,7 +15,7 @@ ${topic}에 대한 중급 난도 상식 퀴즈를 생성하라. ***학술적이�
 
 [OUTPUT RULE - CRITICAL]
 1. 반드시 아래의 JSON 형식을 준수하여 응답하라.
-2. **JSON 외에 어떠한 설명, 인사말, 생각 과정, 검색 결과 요약도 포함하지 마라.**
+2. **JSON 외에 어떠한 부수적 내용도 포함하지 마라.**
 3. **오직 순수한 JSON 객체 하나만 출력하라.**
 
 [JSON SCHEMA]
@@ -33,8 +33,7 @@ ${topic}에 대한 중급 난도 상식 퀴즈를 생성하라. ***학술적이�
 - ${topic}과 관련 없는 문제는 절대 금지.
 - 맞춤법은 국립국어원 기준을 준수하여 다양한 영역(예: 띄어쓰기, 외래어 표기 등)에서 출제.
 - 복수 정답으로 오류출제 절대 금지.
-- choices는 정확히 4개의 보기 문자열 배열.
-- correctAnswerIndex는 0부터 시작.
+- choices는 정확히 4개의 보기 문자열이며, correctAnswerIndex는 0부터 시작.
 - 이전 문제와 중복 금지: ${previousQuestions.slice(-5).join("\n")}
 
 `;
