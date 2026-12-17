@@ -1,8 +1,7 @@
 const express = require('express');
 const path = require('path');
-import { fileURLToPath } from "url";
+const axios = require('cors');
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 app.use(express.json());
 app.use(express.static(__dirname));
