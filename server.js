@@ -235,7 +235,7 @@ async function postWithRetry(
 // 5. 개별 퀴즈 생성
 // ==========================================
 
-async function generateSingleQuiz(topic, seenQuestions, worker, onFailure, isLastProblem = false) {
+async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = false) {
     if (!worker.apiKey) {
         console.error(`[${worker.name}] API 키 미설정`);
         onFailure?.();
@@ -364,7 +364,7 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 /**
  * 징검다리식 워커 풀 (실패 작업 타 워커 이관 및 동적 대기 시간 적용)
  */
-async function runWorkerPool(workers, topics, seenQuestions) {
+async function runWorkerPool(workers, topics) {
     // 각 작업에 시도 횟수(attempts)와 직전 실패 워커(failedBy) 기록
     const queue = topics.map((topic, index) => ({
         topic,
@@ -416,7 +416,6 @@ async function runWorkerPool(workers, topics, seenQuestions) {
 
             const result = await generateSingleQuiz(
                 job.topic,
-                seenQuestions,
                 worker,
                 undefined,
                 job.index === topics.length - 1
@@ -426,7 +425,6 @@ async function runWorkerPool(workers, topics, seenQuestions) {
 
             if (result !== null) {
                 results[job.index] = result;
-                seenQuestions.push(result.question);
                 done++;
             } else if (
     job.index === topics.length - 1 &&
