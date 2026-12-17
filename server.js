@@ -16,7 +16,7 @@ const WORKERS = [
     {
         id: 1,
         name: 'WORKER-1',
-        model: 'gemini-3.6-flash',
+        model: 'gemma-4-26b-a4b-it',
         apiKey: process.env.GEMINI_API_KEY
     },
     {
