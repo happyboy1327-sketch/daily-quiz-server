@@ -113,14 +113,12 @@ async function postWithRetry(
 ) {
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
         try {
-            await sleep(1500);
-
             return await axios.post(url, payload, {
                 headers: {
                     'Content-Type': 'application/json',
                     'x-goog-api-key': apiKey
                 },
-                timeout: 119000
+                timeout: 99000
             });
 
         } catch (err) {
@@ -154,18 +152,18 @@ async function postWithRetry(
             });
 
             if ((status === 429 || status >= 500) && attempt < maxRetries) {
-                let delay = 8200 * Math.pow(2, attempt) + Math.random() * 380;
+                let delay = 8000 * Math.pow(2, attempt) + Math.random() * 380;
 
                 if (status === 503) {
                     worker503Times[worker.name] = Date.now();
-                    await sleep(2000);
+                    await sleep(1900);
 
                     const otherWorker =
                         worker.name === 'WORKER-1' ? 'WORKER-2' : 'WORKER-1';
                     const otherTime = worker503Times[otherWorker];
                     const simultaneous503 =
                         otherTime > 0 &&
-                        Math.abs(worker503Times[worker.name] - otherTime) <= 6000;
+                        Math.abs(worker503Times[worker.name] - otherTime) <= 7000;
 
                     if (simultaneous503 && worker.name === 'WORKER-2') {
                         delay += 3600;
