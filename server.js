@@ -246,7 +246,7 @@ async function generateSingleQuiz(topic, seenQuestions, worker, onFailure, isLas
         `https://generativelanguage.googleapis.com/v1beta/models/${worker.model}:generateContent`;
 
     try {
-        const payload = createQuizPayload(topic, seenQuestions);
+        const payload = createQuizPayload(topic);
 
         console.log(`\n[${worker.name}] 주제: ${topic} 생성 중...`);
 
@@ -541,15 +541,6 @@ app.use(express.json());
 app.post('/api/quiz', async (req, res) => {
 
     try {
-        
-        const history = Array.isArray(req.body?.history)
-            ? req.body.history
-            : [];
-
-        const seenQuestions = history
-            .map(h => (h.question || '').trim())
-            .filter(Boolean);
-
         const shuffledTopics = [...ALL_TOPICS]
             .sort(() => Math.random() - 0.5)
             .slice(0, 5);
