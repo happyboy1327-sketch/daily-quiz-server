@@ -117,17 +117,19 @@ text = text.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim();
 text = extractFirstJsonObject(text);
 
 const parsed = JSON.parse(text);
-    
-    if (!Array.isArray(parsed?.questions) || parsed.questions.length !== 4) {
+    const normalized = Array.isArray(parsed) ? { questions: parsed } : parsed;
+
+    if (!Array.isArray(normalized?.questions) || normalized.questions.length !== 4) {
+      console.error("[서버 오류] 문항 형식 불일치:", parsed);
       return res.status(502).json({ error: "[서버 오류] 4문항 형식이 아닙니다." });
     }
 
-    const topics = new Set(parsed.questions.map((q) => q.topic));
+    const topics = new Set(normalized.questions.map((q) => q.topic));
     if (topics.size !== 4) {
       return res.status(502).json({ error: "[서버 오류] 4문항의 주제가 중복되었습니다." });
     }
 
-    return res.json({ questions: parsed.questions });
+    return res.json({ questions: normalized.questions });
   } catch (err) {
     console.error("[서버 오류] 예외 발생:", err);
     return res.status(500).json({ error: `[서버 오류] ${err.message}` });
