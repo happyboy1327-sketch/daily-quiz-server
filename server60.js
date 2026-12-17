@@ -35,7 +35,7 @@ async function callUpstreamQuiz(model, apiKey) {
         }
       ],
       generationConfig: {
-        response_mime_type: "application/json"
+        responseMimeType: "application/json"
       }
     })
   });
