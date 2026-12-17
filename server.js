@@ -352,143 +352,94 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
     }
 }
 
-// 동시에 돌릴 슬롯 수 / 대기 시간 설정
-const MAX_PARALLEL = 2;
-const BASE_DELAY_MS = 19000;      // 기본 대기 시간 (18초)
-const EXTENDED_DELAY_MS = 35000;  // 타 워커 작업 착수 감지 시 연장 대기 시간 (34초)
+// ==========================================
+// 워커 풀 설정: 앞쪽 문제는 순차, 4·5번째 문제만 시차 병렬
+// ==========================================
+const SEQUENTIAL_DELAY_MS = 19000;   // 순차 구간에서 문제 사이 대기 시간 (19초)
+const PARALLEL_FROM_INDEX = 3;       // 4번째 문제(인덱스 3)부터 병렬 구간
+const PARALLEL_STAGGER_MS = 25000;   // 병렬 구간 문제 간 시작 시차 (25초)
+const LAST_FAILOVER_WAIT_MS = 5500;  // 마지막 문제 실패 시 타 워커로 재시도하기 전 대기
 
-// 슬롯 시작 간격 (0이면 동시에 시작. 첫 503 동시 발생이 걱정되면 늘리기)
-const SLOT_START_STAGGER_MS = 50550;
-
-// 병렬 처리에 사용할 워커 (슬롯 A = WORKER-1, 슬롯 B = WORKER-2)
-const POOL_WORKERS = [WORKERS[0], WORKERS[1]].slice(0, MAX_PARALLEL);
+const POOL_WORKERS = [WORKERS[0], WORKERS[1]];
 
 /**
- * 징검다리식 워커 풀 (실패 작업 타 워커 이관 및 동적 대기 시간 적용)
+ * 1~3번째 문제: 한 번에 하나씩 순차 생성
+ * 4번째, 5번째 문제: 25초 시차를 두고 병렬 생성 (서로 다른 워커 사용)
+ * 마지막 문제가 실패하면 다른 워커로 1회 재시도
  */
 async function runWorkerPool(workers, topics) {
-    // 각 작업에 시도 횟수(attempts)와 직전 실패 워커(failedBy) 기록
-    const queue = topics.map((topic, index) => ({
-        topic,
-        index,
-        attempts: 0,
-        failedBy: null
-    }));
+    const activeWorkers = workers.filter(w => Boolean(w.apiKey));
 
-    const results = new Array(topics.length).fill(null);
-    const lastJobStartTime = {};
-
-    // 현재 워커들이 처리 중인 작업 수 (마지막 1문제 실패 시 타 워커가 퇴근하지 않고 기다리게 함)
-    let activeJobs = 0;
-
-    // 문제당 타 워커로 넘겨 재시도할 최대 추가 횟수 (1 = 최초 1회 + 다른 워커 1회)
-    const MAX_REASSIGN_ATTEMPTS = 1;
-
-    async function runSlot(worker, slotNo) {
-        if (SLOT_START_STAGGER_MS > 0 && slotNo > 0) {
-            await sleep(SLOT_START_STAGGER_MS * slotNo);
-        }
-
-        if (!worker.apiKey) {
-            console.error(`[${worker.name}] API 키 미설정 - 슬롯 건너뜀`);
-            return;
-        }
-
-        console.log(`\n========== ${worker.name} 슬롯 시작 (모델: ${worker.model}) ==========`);
-
-        let done = 0;
-
-        // 큐에 작업이 있거나, 다른 워커가 아직 작업 중이면(실패해서 돌아올 수 있으므로) 대기 유지
-        while (queue.length > 0 || activeJobs > 0) {
-            // 본인이 방금 실패한 작업이 아닌 것 우선 탐색 (활성 워커가 1개뿐일 때는 예외 허용)
-            const activeWorkerCount = workers.filter(w => Boolean(w.apiKey)).length;
-            const jobIndex = queue.findIndex(
-                item => item.failedBy !== worker.name || activeWorkerCount <= 1
-            );
-
-            // 당장 내가 가져갈 작업은 없지만 다른 워커가 마지막 문제를 처리 중일 때 대기
-            if (jobIndex === -1) {
-                await sleep(500);
-                continue;
-            }
-
-            const [job] = queue.splice(jobIndex, 1);
-            activeJobs++;
-            lastJobStartTime[worker.name] = Date.now();
-
-            const result = await generateSingleQuiz(
-                job.topic,
-                worker,
-                undefined,
-                job.index === topics.length - 1
-            );
-
-            activeJobs--;
-
-            if (result !== null) {
-                results[job.index] = result;
-                done++;
-            } else if (
-    job.index === topics.length - 1 &&
-    job.attempts < MAX_REASSIGN_ATTEMPTS &&
-    workers.some(w => w.apiKey && w.name !== worker.name)
-) {
-    job.attempts++;
-    job.failedBy = worker.name;
-                
-    await sleep(5500)
-                
-    queue.push(job);
-
-    console.warn(
-        `[${worker.name}] 마지막 문제 '${job.topic}' 생성 실패 -> 다른 워커로 이관 (재할당 ${job.attempts}/${MAX_REASSIGN_ATTEMPTS})`
-    );
-} else {
-    console.error(
-        `[${worker.name}] '${job.topic}' 최종 실패 (이관 조건 미충족 또는 재할당 횟수 초과)`
-    );
-}
-            // 큐에 다른 워커가 처리할 남은 작업이 있을 때만 동적 대기 수행
-            const hasRemainingForSelf = queue.some(item => item.failedBy !== worker.name);
-            if (hasRemainingForSelf) {
-                const waitStartTime = Date.now();
-                let targetDelay = BASE_DELAY_MS;
-                let isExtended = false;
-
-                console.log(
-                    `[${worker.name}] 기본 ${BASE_DELAY_MS / 1000}초 대기 시작 (남은 ${queue.length}개)`
-                );
-
-                while (Date.now() - waitStartTime < targetDelay) {
-                    if (queue.length === 0 && activeJobs === 0) break;
-
-                    if (!isExtended) {
-                        const otherStartedDuringWait = Object.entries(lastJobStartTime).some(
-                            ([otherName, startTime]) =>
-                                otherName !== worker.name && startTime >= waitStartTime
-                        );
-
-                        if (otherStartedDuringWait) {
-                            targetDelay = EXTENDED_DELAY_MS;
-                            isExtended = true;
-                            console.warn(
-                                `[${worker.name}] 대기 중 타 워커 작업 착수 감지 -> 총 대기시간 ${EXTENDED_DELAY_MS / 1000}초로 연장`
-                            );
-                        }
-                    }
-
-                    const remaining = targetDelay - (Date.now() - waitStartTime);
-                    if (remaining > 0) {
-                        await sleep(Math.min(600, remaining));
-                    }
-                }
-            }
-        }
-
-        console.log(`[${worker.name}] 슬롯 종료: ${done}개 성공`);
+    if (activeWorkers.length === 0) {
+        console.error('[워커 풀] 사용 가능한 API 키가 없습니다.');
+        return [];
     }
 
-    await Promise.all(workers.map((w, i) => runSlot(w, i)));
+    const results = new Array(topics.length).fill(null);
+    const lastIndex = topics.length - 1;
+
+    // 문제 번호별 워커 배정 (번갈아 사용 -> 4번째와 5번째는 항상 서로 다른 워커)
+    const pickWorker = index => activeWorkers[index % activeWorkers.length];
+
+    async function runJob(index, worker) {
+        const topic = topics[index];
+
+        console.log(`\n---------- ${index + 1}번째 문제 시작 (${worker.name}) ----------`);
+
+        let result = await generateSingleQuiz(
+            topic,
+            worker,
+            undefined,
+            index === lastIndex
+        );
+
+        if (result === null && index === lastIndex) {
+            const backup = activeWorkers.find(w => w.name !== worker.name);
+
+            if (backup) {
+                console.warn(
+                    `[${worker.name}] 마지막 문제 '${topic}' 생성 실패 -> ${backup.name}로 이관`
+                );
+                await sleep(LAST_FAILOVER_WAIT_MS);
+                result = await generateSingleQuiz(topic, backup, undefined, true);
+            }
+        }
+
+        if (result !== null) {
+            results[index] = result;
+        } else {
+            console.error(`[${index + 1}번째 문제] '${topic}' 최종 실패`);
+        }
+    }
+
+    // ---- 1) 순차 구간 ----
+    const sequentialEnd = Math.min(PARALLEL_FROM_INDEX, topics.length);
+
+    for (let i = 0; i < sequentialEnd; i++) {
+        await runJob(i, pickWorker(i));
+
+        if (i < topics.length - 1) {
+            console.log(`[순차] ${SEQUENTIAL_DELAY_MS / 1000}초 대기 후 다음 문제`);
+            await sleep(SEQUENTIAL_DELAY_MS);
+        }
+    }
+
+    // ---- 2) 병렬 구간 (시작 시차 25초) ----
+    const tail = [];
+
+    for (let i = PARALLEL_FROM_INDEX; i < topics.length; i++) {
+        const offset = (i - PARALLEL_FROM_INDEX) * PARALLEL_STAGGER_MS;
+
+        tail.push((async () => {
+            if (offset > 0) {
+                console.log(`[병렬] ${i + 1}번째 문제는 ${offset / 1000}초 뒤 시작`);
+                await sleep(offset);
+            }
+            await runJob(i, pickWorker(i));
+        })());
+    }
+
+    await Promise.all(tail);
 
     return results.filter(Boolean);
 }
@@ -548,10 +499,10 @@ app.post('/api/quiz', async (req, res) => {
         MASTER_QUIZ_DATA = [];
 
         console.log('\n================================');
-        console.log(`[워커 풀 시작] 최대 ${MAX_PARALLEL}개 병렬 / 완료 후 ${BASE_DELAY_MS / 1000}초 지연`);
+        console.log(`[워커 풀 시작] 1~3번째 순차(문제 간 ${SEQUENTIAL_DELAY_MS / 1000}초 대기) / 4~5번째 ${PARALLEL_STAGGER_MS / 1000}초 시차 병렬`);
         console.log('================================');
 
-        // 5개 주제를 공유 큐에 넣고, 2개 슬롯이 징검다리식으로 처리
+        // 5개 주제 중 앞 3개는 순차, 마지막 2개는 시차 병렬로 처리
         // (결과는 주제 순서대로 반환, 실패한 문제는 제외)
         MASTER_QUIZ_DATA = await runWorkerPool(
             POOL_WORKERS,
