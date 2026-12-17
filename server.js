@@ -297,7 +297,7 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
 
 // 동시에 돌릴 슬롯 수 / 대기 시간 설정
 const MAX_PARALLEL = 2;
-const BASE_DELAY_MS = 19000;      // 기본 대기 시간 (18초)
+const BASE_DELAY_MS = 16000;      // 기본 대기 시간 (18초)
 const EXTENDED_DELAY_MS = 24000;  // 타 워커 작업 착수 감지 시 연장 대기 시간 (34초)
 
 // 슬롯 시작 간격 (0이면 동시에 시작. 첫 503 동시 발생이 걱정되면 늘리기)
