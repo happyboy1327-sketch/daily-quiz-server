@@ -1,8 +1,9 @@
 const express = require('express');
 const path = require('path');
-const axios = require('cors');
+const cors = require('cors');
 
 const app = express();
+app.use(cors());
 app.use(express.json());
 app.use(express.static(__dirname));
 
@@ -14,12 +15,10 @@ app.post("/api/quiz", async (req, res) => {
     return res.status(400).json({ error: "[서버 오류] 지원되지 않는 모델 또는 문항 수입니다." });
   }
 
-  const apiUrl =
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-
+  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
   const apiKey = process.env.MODEL_API_KEY;
-  if (!apiUrl || !apiKey) {
-    return res.status(500).json({ error: "[서버 오류] MODEL_API_URL 또는 MODEL_API_KEY가 설정되지 않았습니다." });
+  if (!apiKey) {
+    return res.status(500).json({ error: "[서버 오류] MODEL_API_KEY가 설정되지 않았습니다." });
   }
 
   try {
@@ -27,11 +26,9 @@ app.post("/api/quiz", async (req, res) => {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": `Bearer ${apiKey}`
+        "x-goog-api-key": apiKey
       },
       body: JSON.stringify({
-        model,
-        response_mime_type: "application/json",
         contents: [
           {
             role: "user",
@@ -44,16 +41,22 @@ app.post("/api/quiz", async (req, res) => {
               }
             ]
           }
-        ]
+        ],
+        generationConfig: {
+          response_mime_type: "application/json"
+        }
       })
     });
 
     if (!upstream.ok) {
-      return res.status(502).json({ error: `[서버 오류] 업스트림 HTTP ${upstream.status}` });
+      const errText = await upstream.text();
+      return res.status(502).json({ error: `[서버 오류] 업스트림 HTTP ${upstream.status}: ${errText}` });
     }
 
     const raw = await upstream.json();
-    const text = raw?.candidates?.[0]?.content?.parts?.[0]?.text ?? raw?.text ?? "";
+    let text = raw?.candidates?.[0]?.content?.parts?.[0]?.text ?? raw?.text ?? "";
+    text = text.replace(/^```(?:json)?\s*|\s*```$/g, "").trim();
+
     const parsed = JSON.parse(text);
 
     if (!Array.isArray(parsed?.questions) || parsed.questions.length !== 4) {
@@ -71,13 +74,8 @@ app.post("/api/quiz", async (req, res) => {
   }
 });
 
-
 app.get('/', (req, res) => {
-    res.sendFile(path.join(__dirname, 'index.html'));
+  res.sendFile(path.join(__dirname, 'index.html'));
 });
-
-// ==========================================
-// 13. Vercel 서버리스 export
-// ==========================================
 
 module.exports = app;
