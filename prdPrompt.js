@@ -1,6 +1,6 @@
 // prdPrompt.js
 
-function createQuizPayload(topic, previousQuestions = []) {
+function createQuizPayload(topic) {
   const promptText = `
 [ROLE]
 너는 상식 퀴즈 생성 전문가이다.
@@ -34,7 +34,6 @@ ${topic}에 대한 중급 난도 상식 퀴즈를 생성하라. ***학술적이�
 - 맞춤법은 국립국어원 기준을 준수하여 다양한 영역(예: 띄어쓰기, 외래어 표기 등)에서 출제.
 - 복수 정답으로 오류출제 절대 금지.
 - choices는 정확히 4개의 보기 문자열이며, correctAnswerIndex는 0부터 시작.
-- 이전 문제와 중복 금지: ${previousQuestions.slice(-5).join("\n")}
 
 `;
 
