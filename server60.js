@@ -14,7 +14,9 @@ app.post("/api/quiz", async (req, res) => {
     return res.status(400).json({ error: "[서버 오류] 지원되지 않는 모델 또는 문항 수입니다." });
   }
 
-  const apiUrl = process.env.MODEL_API_URL;
+  const apiUrl =
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
   const apiKey = process.env.MODEL_API_KEY;
   if (!apiUrl || !apiKey) {
     return res.status(500).json({ error: "[서버 오류] MODEL_API_URL 또는 MODEL_API_KEY가 설정되지 않았습니다." });
