@@ -41,6 +41,41 @@ async function callUpstreamQuiz(model, apiKey) {
   });
 }
 
+function extractFirstJsonObject(str) {
+  const start = str.indexOf("{");
+  if (start === -1) return str;
+
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+
+  for (let i = start; i < str.length; i++) {
+    const ch = str[i];
+    if (escaped) {
+      escaped = false;
+      continue;
+    }
+    if (ch === "\\") {
+      escaped = true;
+      continue;
+    }
+    if (ch === '"') {
+      inString = !inString;
+      continue;
+    }
+    if (!inString) {
+      if (ch === "{") depth++;
+      else if (ch === "}") {
+        depth--;
+        if (depth === 0) {
+          return str.slice(start, i + 1);
+        }
+      }
+    }
+  }
+  return str.slice(start);
+}
+
 app.post("/api/quiz", async (req, res) => {
   const { model, count } = req.body || {};
   if (!ALLOWED_MODELS.has(model) || count !== 4) {
@@ -76,18 +111,13 @@ app.post("/api/quiz", async (req, res) => {
     }
 
     const raw = await upstream.json();
-    const parts = raw?.candidates?.[0]?.content?.parts ?? [];
-    let text = parts.map((p) => p?.text ?? "").join("\n").trim();
+const parts = raw?.candidates?.[0]?.content?.parts ?? [];
+let text = parts.map((p) => p?.text ?? "").join("\n").trim();
+text = text.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim();
+text = extractFirstJsonObject(text);
 
-    text = text.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim();
-    const firstBrace = text.indexOf("{");
-    const lastBrace = text.lastIndexOf("}");
-    if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-      text = text.slice(firstBrace, lastBrace + 1);
-    }
-
-    const parsed = JSON.parse(text);
-
+const parsed = JSON.parse(text);
+    
     if (!Array.isArray(parsed?.questions) || parsed.questions.length !== 4) {
       return res.status(502).json({ error: "[서버 오류] 4문항 형식이 아닙니다." });
     }
