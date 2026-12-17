@@ -555,8 +555,7 @@ app.post('/api/quiz', async (req, res) => {
         // (결과는 주제 순서대로 반환, 실패한 문제는 제외)
         MASTER_QUIZ_DATA = await runWorkerPool(
             POOL_WORKERS,
-            shuffledTopics,
-            [...seenQuestions]
+            shuffledTopics
         );
 
         console.log(
