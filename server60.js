@@ -10,37 +10,6 @@ app.use(express.static(__dirname));
 const ALLOWED_MODELS = new Set(["gemma-4-31b-it", "gemma-4-26b-a4b-it"]);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function callUpstreamQuiz(model, apiKey) {
-  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-
-  return fetch(apiUrl, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": apiKey
-    },
-    body: JSON.stringify({
-      contents: [
-        {
-          role: "user",
-          parts: [
-            {
-              text:
-                "사실 검증이 끝난 상식 퀴즈 4문항을 만들어 JSON으로만 답하세요. " +
-                "설명, 머리말, 불릿(*), 마크다운 코드블록 없이 오직 JSON 객체만 출력하세요. " +
-                "4문항의 주제는 각각 달라야 합니다. " +
-                '형식: {"questions":[{"topic":"주제","question":"질문","options":["보기1","보기2","보기3","보기4"],"answerIndex":0,"explanation":"해설"}]}'
-            }
-          ]
-        }
-      ],
-      generationConfig: {
-        responseMimeType: "application/json"
-      }
-    })
-  });
-}
-
 function extractFirstJsonObject(str) {
   const start = str.indexOf("{");
   if (start === -1) return str;
@@ -74,6 +43,38 @@ function extractFirstJsonObject(str) {
     }
   }
   return str.slice(start);
+}
+
+async function callUpstreamQuiz(model, apiKey) {
+  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+
+  return fetch(apiUrl, {
+    method: "POST",
+    signal: AbortSignal.timeout(15000),
+    headers: {
+      "Content-Type": "application/json",
+      "x-goog-api-key": apiKey
+    },
+    body: JSON.stringify({
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text:
+                "사실 검증이 끝난 상식 퀴즈 4문항을 만들어 JSON으로만 답하세요. " +
+                "설명, 머리말, 불릿(*), 마크다운 코드블록 없이 오직 JSON 객체만 출력하세요. " +
+                "4문항의 주제는 각각 달라야 합니다. " +
+                '형식: {"questions":[{"topic":"주제","question":"질문","options":["보기1","보기2","보기3","보기4"],"answerIndex":0,"explanation":"해설"}]}'
+            }
+          ]
+        }
+      ],
+      generationConfig: {
+        responseMimeType: "application/json"
+      }
+    })
+  });
 }
 
 app.post("/api/quiz", async (req, res) => {
@@ -111,16 +112,21 @@ app.post("/api/quiz", async (req, res) => {
     }
 
     const raw = await upstream.json();
-const parts = raw?.candidates?.[0]?.content?.parts ?? [];
-let text = parts.map((p) => p?.text ?? "").join("\n").trim();
-text = text.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim();
-text = extractFirstJsonObject(text);
+    const parts = raw?.candidates?.[0]?.content?.parts ?? [];
+    let text = parts
+      .filter((p) => !p?.thought)
+      .map((p) => p?.text ?? "")
+      .join("\n")
+      .trim();
 
-const parsed = JSON.parse(text);
+    text = text.replace(/^```(?:json)?\s*|\s*```$/gi, "").trim();
+    text = extractFirstJsonObject(text);
+
+    const parsed = JSON.parse(text);
     const normalized = Array.isArray(parsed) ? { questions: parsed } : parsed;
 
     if (!Array.isArray(normalized?.questions) || normalized.questions.length !== 4) {
-      console.error("[서버 오류] 문항 형식 불일치:", parsed);
+      console.error("[서버 오류] 문항 형식 불일치:", JSON.stringify(parsed).slice(0, 500));
       return res.status(502).json({ error: "[서버 오류] 4문항 형식이 아닙니다." });
     }
 
