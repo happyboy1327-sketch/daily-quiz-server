@@ -255,13 +255,9 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
         console.log(`\n[${worker.name}] 주제: ${topic} 생성 중...`);
 
         const response = await postWithRetry(
-    API_URL,
-    payload,
-    worker.apiKey,
-    worker,
-    2,
-    isLastProblem
-);
+            API_URL, payload, worker.apiKey, 
+            worker, 2, isLastProblem
+        );
 
         console.log(`[${worker.name}] API 응답 상태: ${response.status}`);
 
