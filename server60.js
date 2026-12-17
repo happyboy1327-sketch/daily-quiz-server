@@ -50,7 +50,7 @@ async function callUpstreamQuiz(model, apiKey) {
 
   return fetch(apiUrl, {
     method: "POST",
-    signal: AbortSignal.timeout(15000),
+    signal: AbortSignal.timeout(120000),
     headers: {
       "Content-Type": "application/json",
       "x-goog-api-key": apiKey
