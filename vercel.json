@@ -3,7 +3,7 @@
   "regions": ["icn1"],
   "builds": [
     {
-      "src": "server.js",
+      "src": "server60.js",
       "use": "@vercel/node",
       "config": {
         "includeFiles": ["background.png"]
@@ -13,14 +13,14 @@
   "routes": [
     {
       "src": "/api/(.*)",
-      "dest": "server.js",
+      "dest": "server60.js",
       "headers": {
         "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=59"
       }
     },
     {
       "src": "/(.*)",
-      "dest": "server.js"
+      "dest": "server60.js"
     }
   ]
 }
