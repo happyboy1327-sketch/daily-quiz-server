@@ -127,7 +127,7 @@ async function postWithRetry(
                     'Content-Type': 'application/json',
                     'x-goog-api-key': apiKey
                 },
-                timeout: 142000
+                timeout: 132000
             });
 
         } catch (err) {
@@ -182,7 +182,7 @@ async function postWithRetry(
                 (status === 429 || status >= 500) &&
                 attempt < currentMaxRetries
             ) {
-                let delay = 5200 * Math.pow(2, attempt) + Math.random() * 380;
+                let delay = 5900 * Math.pow(2, attempt) + Math.random() * 380;
 
                 // 503 동시 발생 감지
                 if (status === 503) {
@@ -355,9 +355,9 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
 // ==========================================
 // 워커 풀 설정: 앞쪽 문제는 순차, 4·5번째 문제만 시차 병렬
 // ==========================================
-const SEQUENTIAL_DELAY_MS = 19000;   // 순차 구간에서 문제 사이 대기 시간 (19초)
+const SEQUENTIAL_DELAY_MS = 22000;   // 순차 구간에서 문제 사이 대기 시간 (19초)
 const PARALLEL_FROM_INDEX = 3;       // 4번째 문제(인덱스 3)부터 병렬 구간
-const PARALLEL_STAGGER_MS = 25000;   // 병렬 구간 문제 간 시작 시차 (25초)
+const PARALLEL_STAGGER_MS = 35000;   // 병렬 구간 문제 간 시작 시차 (25초)
 const LAST_FAILOVER_WAIT_MS = 5500;  // 마지막 문제 실패 시 타 워커로 재시도하기 전 대기
 
 const POOL_WORKERS = [WORKERS[0], WORKERS[1]];
