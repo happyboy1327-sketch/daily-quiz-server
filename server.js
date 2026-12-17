@@ -16,20 +16,20 @@ const WORKERS = [
     {
         id: 1,
         name: 'WORKER-1',
-        model: 'gemma-4-31b-it',
-        apiKey: process.env.GEMINI_API_KEY_3
+        model: 'gemma-4-26b-a4b-it',
+        apiKey: process.env.GEMINI_API_KEY
     },
     {
         id: 2,
         name: 'WORKER-2',
-        model: 'gemma-4-26b-a4b-it',
+        model: 'gemma-4-31b-it',
         apiKey: process.env.GEMINI_API_KEY_2
     },
     {   
        id: 3,
        name: 'WORKER-3',
        model: 'gemma-4-26b-a4b-it',
-       apiKey: process.env.GEMINI_API_KEY
+       apiKey: process.env.GEMINI_API_KEY_3
     }
 ];
 
