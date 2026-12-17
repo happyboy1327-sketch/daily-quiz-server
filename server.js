@@ -120,7 +120,7 @@ async function postWithRetry(
                     'Content-Type': 'application/json',
                     'x-goog-api-key': apiKey
                 },
-                timeout: 142000
+                timeout: 119000
             });
 
         } catch (err) {
@@ -154,7 +154,7 @@ async function postWithRetry(
             });
 
             if ((status === 429 || status >= 500) && attempt < maxRetries) {
-                let delay = 5200 * Math.pow(2, attempt) + Math.random() * 380;
+                let delay = 8200 * Math.pow(2, attempt) + Math.random() * 380;
 
                 if (status === 503) {
                     worker503Times[worker.name] = Date.now();
@@ -297,11 +297,11 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
 
 // 동시에 돌릴 슬롯 수 / 대기 시간 설정
 const MAX_PARALLEL = 2;
-const BASE_DELAY_MS = 16000;      // 기본 대기 시간 (18초)
-const EXTENDED_DELAY_MS = 23500;  // 타 워커 작업 착수 감지 시 연장 대기 시간 (24초)
+const BASE_DELAY_MS = 9000;      // 기본 대기 시간 (18초)
+const EXTENDED_DELAY_MS = 13500;  // 타 워커 작업 착수 감지 시 연장 대기 시간 (24초)
 
 // 슬롯 시작 간격 (0이면 동시에 시작. 첫 503 동시 발생이 걱정되면 늘리기)
-const SLOT_START_STAGGER_MS = 25550;
+const SLOT_START_STAGGER_MS = 20500;
 
 // 병렬 처리에 사용할 워커 (슬롯 A = WORKER-1, 슬롯 B = WORKER-2)
 const POOL_WORKERS = [WORKERS[0], WORKERS[1]].slice(0, MAX_PARALLEL);
