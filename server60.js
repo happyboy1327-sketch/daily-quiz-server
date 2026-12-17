@@ -70,6 +70,14 @@ app.post("/api/quiz", async (req, res) => {
   }
 });
 
-app.listen(3000, () => {
-  console.log("http://localhost:3000");
+app.use(express.static(__dirname));
+
+app.get('/', (req, res) => {
+    res.sendFile(path.join(__dirname, 'index.html'));
 });
+
+// ==========================================
+// 13. Vercel 서버리스 export
+// ==========================================
+
+module.exports = app;
