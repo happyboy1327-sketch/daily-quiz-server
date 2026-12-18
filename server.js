@@ -248,8 +248,20 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
             throw new Error('텍스트 응답이 없습니다.');
         }
 
-        const cleanJson = extractJsonFromText(textPart.text);
-        const parsed = JSON.parse(cleanJson);
+        const rawText = textPart.text.trim();
+
+console.log(`[${worker.name}] 원본 응답:`, rawText);
+
+let cleanJson;
+
+try {
+    cleanJson = extractJsonFromText(rawText);
+} catch (err) {
+    console.error(`[${worker.name}] JSON 추출 실패. 원본 응답 확인 필요`);
+    throw err;
+}
+
+const parsed = JSON.parse(cleanJson);
 
         if (
             typeof parsed.question !== 'string' ||
