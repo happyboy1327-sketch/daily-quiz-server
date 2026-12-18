@@ -208,263 +208,244 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
         onFailure?.();
         return null;
     }
-/*숨기지마*/
+
     const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com';
+
     const GEMINI_PROXY_BASE_URL = (
         process.env.GEMINI_PROXY_URL || GEMINI_BASE_URL
     ).replace(/\/+$/, '');
 
-
     const API_URL =
         `${GEMINI_PROXY_BASE_URL}/v1beta/models/${encodeURIComponent(worker.model)}:generateContent`;
 
+    console.log(`\n[${worker.name}] 주제: ${topic} 생성 중...`);
 
     try {
         const payload = createQuizPayload(topic);
 
-        console.log(`\n[${worker.name}] 주제: ${topic} 생성 중...`);
-
         const response = await postWithRetry(
-            API_URL, payload, worker.apiKey, 
-            worker, 2, isLastProblem
+            API_URL,
+            payload,
+            worker.apiKey,
+            worker,
+            2,
+            isLastProblem
         );
 
         console.log(`[${worker.name}] API 응답 상태: ${response.status}`);
 
-        const candidate = response.data?.candidates?.[0];
+        const parts = response.data?.candidates?.[0]?.content?.parts;
 
-        if (!candidate || !candidate.content?.parts) {
-            console.error(
-                `[${worker.name}] 응답 구조 오류:`,
-                JSON.stringify(response.data, null, 2)
-            );
-            onFailure?.();
-            return null;
+        if (!Array.isArray(parts)) {
+            throw new Error('응답에 content.parts가 없습니다.');
         }
 
-        const parts = candidate.content.parts;
-
-
-        let textPart = null;
-
-        parts.forEach((p, i) => {
-            if (p.text) {
-                console.log(`[${worker.name}] Part ${i} (text) 발견`);
-                textPart = p;
-            }
-
-            if (p.functionCall) {
-                console.log(`[${worker.name}] Part ${i} (functionCall) 발견`);
-            }
-        });
+        const textPart = parts.find(p =>
+            typeof p.text === 'string' && p.text.trim()
+        );
 
         if (!textPart) {
-            console.error(
-                `[${worker.name}] 텍스트 파트 없음:`,
-                JSON.stringify(parts, null, 2)
-            );
-            onFailure?.();
-            return null;
+            throw new Error('텍스트 응답이 없습니다.');
         }
 
-
         const cleanJson = extractJsonFromText(textPart.text);
-
-        console.log(`[${worker.name}] 추출 완료`);
-
         const parsed = JSON.parse(cleanJson);
 
         if (
-            !parsed.question ||
-            !parsed.choices ||
-            parsed.choices.length !== 4
+            typeof parsed.question !== 'string' ||
+            !Array.isArray(parsed.choices) ||
+            parsed.choices.length !== 4 ||
+            !Number.isInteger(parsed.correctAnswerIndex) ||
+            parsed.correctAnswerIndex < 0 ||
+            parsed.correctAnswerIndex > 3 ||
+            typeof parsed.explanation !== 'string'
         ) {
-            console.error(`[${worker.name}] JSON 필드 부족:`, parsed);
-            onFailure?.();
-            return null;
+            throw new Error('퀴즈 데이터 검증 실패');
         }
 
         console.log(`[${worker.name}] [SUCCESS] ${topic} 생성 완료`);
 
         return {
-            topic: topic,
+            topic,
             question: parsed.question,
             choices: parsed.choices,
-            correctAnswerIndex: parsed.correctAnswerIndex ?? 0,
+            correctAnswerIndex: parsed.correctAnswerIndex,
             correctAnswerText:
                 parsed.correctAnswerText ||
-                parsed.choices[parsed.correctAnswerIndex ?? 0],
+                parsed.choices[parsed.correctAnswerIndex],
             explanation: parsed.explanation
         };
 
     } catch (err) {
-        if (err.response) {
-            console.error(
-                `[${worker.name}] [API ERROR - ${topic}]`,
-                {
-                    status: err.response.status,
-                    data: err.response.data
-                }
-            );
-        } else {
-            console.error(
-                `[${worker.name}] [CLIENT ERROR - ${topic}]`,
-                err.message
-            );
-        }
+        console.error(`[${worker.name}] [FAILED - ${topic}]`, {
+            status: err.response?.status,
+            message: err.message,
+            data: err.response?.data
+        });
 
         onFailure?.();
         return null;
     }
 }
 
-// 동시에 돌릴 슬롯 수 / 대기 시간 설정
 const MAX_PARALLEL = 2;
-const BASE_DELAY_MS = 12000;      // 기본 대기 시간 (25초)
-const EXTENDED_DELAY_MS = 24000;  // 타 워커 작업 착수 감지 시 연장 대기 시간 (34초)
 
-// 슬롯 시작 간격 (0이면 동시에 시작. 첫 503 동시 발생이 걱정되면 늘리기)
-const SLOT_START_STAGGER_MS = 45500;
+const BASE_DELAY_MS = 12000;
+const EXTENDED_DELAY_MS = 24000;
 
-// 병렬 처리에 사용할 워커 (슬롯 A = WORKER-1, 슬롯 B = WORKER-2)
-const POOL_WORKERS = [WORKERS[0], WORKERS[1]].slice(0, MAX_PARALLEL);
+const SLOT_START_STAGGER_MS = 0;
 
-// 서버(워커 프로세스) 최초 부팅 시 단 1회만 5초 대기하는 Promise
-/*const bootDelayPromise = (async () => {
-    console.log('[워커 부팅] 최초 부팅 감지: 5초 지연 시작...');
-    await sleep(5000);
-    console.log('[워커 부팅] 5초 지연 완료. 요청 처리 준비됨.');
-})();*/
+const POOL_WORKERS = WORKERS
+    .slice(0, MAX_PARALLEL)
+    .filter(w => w.apiKey);
 
-/**
- * 징검다리식 워커 풀 (실패 작업 타 워커 이관 및 동적 대기 시간 적용)
- */
+
 async function runWorkerPool(workers, topics) {
-    /*await*/
-    
-    // 각 작업에 시도 횟수(attempts)와 직전 실패 워커(failedBy) 기록
+
     const queue = topics.map((topic, index) => ({
         topic,
         index,
         attempts: 0,
-        failedBy: null
+        failedBy: null,
+        notBefore: 0
     }));
 
     const results = new Array(topics.length).fill(null);
+
     const lastJobStartTime = {};
 
-    // 현재 워커들이 처리 중인 작업 수 (마지막 1문제 실패 시 타 워커가 퇴근하지 않고 기다리게 함)
-    let activeJobs = 0;
-
-    let runningWorkers = workers.filter(w => w.apiKey).length;
-
-    // 문제당 타 워커로 넘겨 재시도할 최대 추가 횟수 (1 = 최초 1회 + 다른 워커 1회)
     const MAX_REASSIGN_ATTEMPTS = 1;
 
+    let activeJobs = 0;
+    let runningWorkers = workers.filter(w => w.apiKey).length;
+
     async function runSlot(worker, slotNo) {
-        if (SLOT_START_STAGGER_MS > 0 && slotNo > 0) {
-            await sleep(SLOT_START_STAGGER_MS * slotNo);
+
+        if (slotNo > 0 && SLOT_START_STAGGER_MS > 0) {
+            await sleep(SLOT_START_STAGGER_MS);
         }
 
-        if (!worker.apiKey) {
-            console.error(`[${worker.name}] API 키 미설정 - 슬롯 건너뜀`);
-            return;
-        }
-
-        console.log(`\n========== ${worker.name} 슬롯 시작 (모델: ${worker.model}) ==========`);
+        console.log(`[${worker.name}] 슬롯 시작`);
 
         let done = 0;
 
-        // 큐에 작업이 있거나, 다른 워커가 아직 작업 중이면(실패해서 돌아올 수 있으므로) 대기 유지
-        while (queue.length > 0 || activeJobs > 0) {
-            // 본인이 방금 실패한 작업이 아닌 것 우선 탐색 (활성 워커가 1개뿐일 때는 예외 허용)
-            
-            const jobIndex = queue.findIndex(item =>
-    (item.notBefore ?? 0) <= Date.now() &&
-    (item.failedBy !== worker.name || runningWorkers <= 1)
-);
+        try {
+            while (true) {
 
-            // 당장 내가 가져갈 작업은 없지만 다른 워커가 마지막 문제를 처리 중일 때 대기
-            if (jobIndex === -1) {
-                await sleep(1100);
-                continue;
-            }
+                const now = Date.now();
 
-            const [job] = queue.splice(jobIndex, 1);
-            activeJobs++;
-            lastJobStartTime[worker.name] = Date.now();
-
-            const result = await generateSingleQuiz(
-    job.topic,
-    worker,
-    undefined,
-    job.index === topics.length - 1
-);
-
-if (result !== null) {
-    results[job.index] = result;
-    done++;
-} else if (
-    job.index === topics.length - 1 &&
-    job.attempts < MAX_REASSIGN_ATTEMPTS &&
-    workers.some(w => w.apiKey && w.name !== worker.name)
-) {
-    job.attempts++;
-    job.failedBy = worker.name;
-    job.notBefore = Date.now() + 5200;
-    queue.push(job);
-
-    console.warn(
-        `[${worker.name}] 마지막 문제 '${job.topic}' 생성 실패 -> 다른 워커로 이관 (재할당 ${job.attempts}/${MAX_REASSIGN_ATTEMPTS})`
-    );
-} else {
-    console.error(
-        `[${worker.name}] '${job.topic}' 최종 실패 (이관 조건 미충족 또는 재할당 횟수 초과)`
-    );
-}
-
-activeJobs--;   // 재투입까지 끝난 뒤에 감소
-            // 큐에 다른 워커가 처리할 남은 작업이 있을 때만 동적 대기 수행
-            const hasRemainingForSelf = queue.some(item => item.failedBy !== worker.name);
-            if (hasRemainingForSelf) {
-                const waitStartTime = Date.now();
-                let targetDelay = BASE_DELAY_MS;
-                let isExtended = false;
-
-                console.log(
-                    `[${worker.name}] 기본 ${BASE_DELAY_MS / 1000}초 대기 시작 (남은 ${queue.length}개)`
+                const jobIndex = queue.findIndex(job =>
+                    job.notBefore <= now &&
+                    (
+                        job.failedBy !== worker.name ||
+                        runningWorkers <= 1
+                    )
                 );
 
-                while (Date.now() - waitStartTime < targetDelay) {
-                    if (queue.length === 0 && activeJobs === 0) break;
+                if (jobIndex === -1) {
 
-                    if (!isExtended) {
-                        const otherStartedDuringWait = Object.entries(lastJobStartTime).some(
-                            ([otherName, startTime]) =>
-                                otherName !== worker.name && startTime >= waitStartTime
-                        );
-
-                        if (otherStartedDuringWait) {
-                            targetDelay = EXTENDED_DELAY_MS;
-                            isExtended = true;
-                            console.warn(
-                                `[${worker.name}] 대기 중 타 워커 작업 착수 감지 -> 총 대기시간 ${EXTENDED_DELAY_MS / 1000}초로 연장`
-                            );
-                        }
+                    if (queue.length === 0 && activeJobs === 0) {
+                        break;
                     }
 
-                    const remaining = targetDelay - (Date.now() - waitStartTime);
-                    if (remaining > 0) {
-                        await sleep(Math.min(600, remaining));
+                    await sleep(500);
+                    continue;
+                }
+
+                const [job] = queue.splice(jobIndex, 1);
+
+                activeJobs++;
+                lastJobStartTime[worker.name] = Date.now();
+
+                let result = null;
+
+                try {
+                    result = await generateSingleQuiz(
+                        job.topic,
+                        worker,
+                        null,
+                        job.index === topics.length - 1
+                    );
+                } finally {
+                    activeJobs--;
+                }
+
+                if (result) {
+                    results[job.index] = result;
+                    done++;
+
+                } else if (
+                    job.index === topics.length - 1 &&
+                    job.attempts < MAX_REASSIGN_ATTEMPTS &&
+                    workers.some(w =>
+                        w.apiKey && w.name !== worker.name
+                    )
+                ) {
+
+                    job.attempts++;
+                    job.failedBy = worker.name;
+                    job.notBefore = Date.now() + 5200;
+
+                    queue.push(job);
+
+                    console.warn(
+                        `[${worker.name}] 마지막 문제 실패 -> 다른 워커로 이관`
+                    );
+
+                } else {
+
+                    console.error(
+                        `[${worker.name}] ${job.topic} 최종 실패`
+                    );
+                }
+
+                // 다음 작업 전 대기
+                const hasRemainingForSelf = queue.some(
+                    job => job.failedBy !== worker.name
+                );
+
+                if (hasRemainingForSelf) {
+
+                    const waitStart = Date.now();
+                    let targetDelay = BASE_DELAY_MS;
+
+                    while (Date.now() - waitStart < targetDelay) {
+
+                        const otherStarted = Object.entries(
+                            lastJobStartTime
+                        ).some(([name, time]) =>
+                            name !== worker.name &&
+                            time >= waitStart
+                        );
+
+                        if (
+                            otherStarted &&
+                            targetDelay === BASE_DELAY_MS
+                        ) {
+                            targetDelay = EXTENDED_DELAY_MS;
+
+                            console.log(
+                                `[${worker.name}] 타 워커 작업 감지 -> 대기시간 연장`
+                            );
+                        }
+
+                        await sleep(500);
                     }
                 }
             }
+
+        } finally {
+            runningWorkers--;
+
+            console.log(
+                `[${worker.name}] 슬롯 종료: ${done}개 성공`
+            );
         }
-        runningWorkers--;
-        console.log(`[${worker.name}] 슬롯 종료: ${done}개 성공`);
     }
 
-    await Promise.all(workers.map((w, i) => runSlot(w, i)));
+    await Promise.all(
+        workers.map((worker, index) => runSlot(worker, index))
+    );
 
     return results.filter(Boolean);
 }
