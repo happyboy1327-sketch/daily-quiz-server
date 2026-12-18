@@ -23,8 +23,8 @@ function createQuizPayload(topic) {
   "concept_summary": "출제할 핵심 내용 요약",
   "question": "질문",
   "choices": ["보기1", "보기2", "보기3", "보기4"],
-  "correctAnswerIndex": 0,
-  "correctAnswerText": "정답 텍스트",
+  "correctAnswerIndex": 2,
+  "correctAnswerText": "보기3",
   "explanation": "해설 [출처: ...]"
 }
 
