@@ -511,7 +511,7 @@ app.post('/api/quiz', async (req, res) => {
         console.log('\n================================');
         console.log(`[워커 풀 시작] 최대 ${MAX_PARALLEL}개 병렬 / 완료 후 ${BASE_DELAY_MS / 1000}초 지연`);
         console.log('================================');
-        sleep(6000);
+        await sleep(6000);
 
         console.log('6초 지연되었고 워크ㅓ 가동 ㅅㅂ');
 
