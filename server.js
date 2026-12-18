@@ -119,8 +119,6 @@ async function postWithRetry(
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
             try {
             // 요청 직전 0.3~1.2초 랜덤 지연
-            await sleep(7600 + Math.random() * 700);
-
             return await geminiClient.post(url, payload, {
                 headers: { 'x-goog-api-key': apiKey }
             });
@@ -199,14 +197,9 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
         process.env.GEMINI_PROXY_URL || GEMINI_BASE_URL
     ).replace(/\/+$/, '');
 
-    // WORKER-2만 프록시를 사용하고, 나머지 워커는 기존 Google API를 직접 호출
-    const API_BASE_URL =
-        worker.name === 'WORKER-2'
-            ? GEMINI_PROXY_BASE_URL
-            : GEMINI_BASE_URL;
 
     const API_URL =
-        `${API_BASE_URL}/v1beta/models/${encodeURIComponent(worker.model)}:generateContent`;
+        `${GEMINI_PROXY_BASE_URL}/v1beta/models/${encodeURIComponent(worker.model)}:generateContent`;
 
 
     try {
