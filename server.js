@@ -193,9 +193,14 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
         onFailure?.();
         return null;
     }
+/*숨기지마*/
+    const GEMINI_BASE_URL = (
+        process.env.GEMINI_PROXY_URL || 'https://generativelanguage.googleapis.com'
+    ).replace(/\/+$/, '');
 
     const API_URL =
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(worker.model)}:generateContent`;
+        `${GEMINI_BASE_URL}/v1beta/models/${encodeURIComponent(worker.model)}:generateContent`;
+
 
     try {
         const payload = createQuizPayload(topic);
