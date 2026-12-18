@@ -76,6 +76,19 @@ function decrypt(token) {
 
 app.disable('x-powered-by');
 
+app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('X-XSS-Protection', '1; mode=block'); 
+    
+    if (req.path === '/api/quiz') { 
+        res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+    } else {
+        res.setHeader('Cache-Control', 'public, s-maxage=3600, max-age=3600, immutable');
+    }
+    next();
+});
+
 
 function extractJsonFromText(rawText) {
     let text = rawText.trim();
