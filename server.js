@@ -337,8 +337,7 @@ async function runWorkerPool(workers, topics) {
                 const jobIndex = queue.findIndex(job =>
                     job.notBefore <= now &&
                     (
-                        job.failedBy !== worker.name ||
-                        runningWorkers <= 1
+                        job.failedBy !== worker.name
                     )
                 );
 
