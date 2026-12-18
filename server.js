@@ -119,7 +119,7 @@ async function postWithRetry(
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
             try {
             // 요청 직전 0.3~1.2초 랜덤 지연
-            await sleep(3600 + Math.random() * 800);
+            await sleep(7600 + Math.random() * 700);
 
             return await geminiClient.post(url, payload, {
                 headers: { 'x-goog-api-key': apiKey }
