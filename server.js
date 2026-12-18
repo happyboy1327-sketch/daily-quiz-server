@@ -462,7 +462,7 @@ let MASTER_QUIZ_DATA = [];
 // ==========================================
 
 app.use(cors({
-    origin: '*', // 보안을 위해 실제 배포 후에는 'https://vercel.app'으로 변경 권장
+    origin: 'https://daily-quiz10.vercel.app', // 보안을 위해 실제 배포 후에는 'https://vercel.app'으로 변경 권장
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: [
         'Content-Type',
