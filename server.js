@@ -93,7 +93,7 @@ function extractJsonFromText(rawText) {
 
 const geminiClient = axios.create({
     headers: { 'Content-Type': 'application/json' },
-    timeout: 108000
+    timeout: 118000
 });
 
 // ==========================================
@@ -119,7 +119,7 @@ async function postWithRetry(
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
             try {
             // 요청 직전 0.3~1.2초 랜덤 지연
-            await sleep(300 + Math.random() * 900);
+            await sleep(3000 + Math.random() * 900);
 
             return await geminiClient.post(url, payload, {
                 headers: { 'x-goog-api-key': apiKey }
@@ -298,11 +298,11 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
 
 // 동시에 돌릴 슬롯 수 / 대기 시간 설정
 const MAX_PARALLEL = 2;
-const BASE_DELAY_MS = 16000;      // 기본 대기 시간 (16초)
+const BASE_DELAY_MS = 17000;      // 기본 대기 시간 (16초)
 const EXTENDED_DELAY_MS = 24000;  // 타 워커 작업 착수 감지 시 연장 대기 시간 (24초)
 
 // 슬롯 시작 간격 (0이면 동시에 시작. 첫 503 동시 발생이 걱정되면 늘리기)
-const SLOT_START_STAGGER_MS = 31500;
+const SLOT_START_STAGGER_MS = 35500;
 
 // 병렬 처리에 사용할 워커 (슬롯 A = WORKER-1, 슬롯 B = WORKER-2)
 const POOL_WORKERS = [WORKERS[0], WORKERS[1]].slice(0, MAX_PARALLEL);
