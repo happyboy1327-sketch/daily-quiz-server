@@ -91,6 +91,11 @@ function extractJsonFromText(rawText) {
     return text.slice(start, end + 1);
 }
 
+const geminiClient = axios.create({
+    headers: { 'Content-Type': 'application/json' },
+    timeout: 108000
+});
+
 // ==========================================
 // 4. API 재시도
 // ==========================================
@@ -112,15 +117,13 @@ async function postWithRetry(
     isLastProblem = false
 ) {
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
-        try {
-            return await axios.post(url, payload, {
-                headers: {
-                    'Content-Type': 'application/json',
-                    'x-goog-api-key': apiKey
-                },
-                timeout: 108000
-            });
+            try {
+            // 요청 직전 0.3~1.2초 랜덤 지연
+            await sleep(300 + Math.random() * 900);
 
+            return await geminiClient.post(url, payload, {
+                headers: { 'x-goog-api-key': apiKey }
+            });
         } catch (err) {
             const status = err.response?.status;
 
