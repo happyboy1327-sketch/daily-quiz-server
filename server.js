@@ -93,7 +93,7 @@ function extractJsonFromText(rawText) {
 
 const geminiClient = axios.create({
     headers: { 'Content-Type': 'application/json' },
-    timeout: 118000
+    timeout: 98000
 });
 
 // ==========================================
@@ -307,7 +307,7 @@ const BASE_DELAY_MS = 25000;      // 기본 대기 시간 (25초)
 const EXTENDED_DELAY_MS = 34000;  // 타 워커 작업 착수 감지 시 연장 대기 시간 (34초)
 
 // 슬롯 시작 간격 (0이면 동시에 시작. 첫 503 동시 발생이 걱정되면 늘리기)
-const SLOT_START_STAGGER_MS = 39500;
+const SLOT_START_STAGGER_MS = 37500;
 
 // 병렬 처리에 사용할 워커 (슬롯 A = WORKER-1, 슬롯 B = WORKER-2)
 const POOL_WORKERS = [WORKERS[0], WORKERS[1]].slice(0, MAX_PARALLEL);
@@ -504,11 +504,16 @@ app.post('/api/quiz', async (req, res) => {
             .sort(() => Math.random() - 0.5)
             .slice(0, 5);
 
+        const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
         MASTER_QUIZ_DATA = [];
 
         console.log('\n================================');
         console.log(`[워커 풀 시작] 최대 ${MAX_PARALLEL}개 병렬 / 완료 후 ${BASE_DELAY_MS / 1000}초 지연`);
         console.log('================================');
+        sleep(600);
+
+        console.log('6초 지연되었고 워크ㅓ 가동 ㅅㅂ');
 
         // 5개 주제를 공유 큐에 넣고, 2개 슬롯이 징검다리식으로 처리
         // (결과는 주제 순서대로 반환, 실패한 문제는 제외)
