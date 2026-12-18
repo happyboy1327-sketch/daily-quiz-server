@@ -319,10 +319,17 @@ const SLOT_START_STAGGER_MS = 39500;
 // 병렬 처리에 사용할 워커 (슬롯 A = WORKER-1, 슬롯 B = WORKER-2)
 const POOL_WORKERS = [WORKERS[0], WORKERS[1]].slice(0, MAX_PARALLEL);
 
+let isFirstBoot = true;
+
 /**
  * 징검다리식 워커 풀 (실패 작업 타 워커 이관 및 동적 대기 시간 적용)
  */
 async function runWorkerPool(workers, topics) {
+    if (isFirstBoot) {
+        isFirstBoot = false;
+        console.log('[워커 풀] 첫 부팅 감지: 6초 지연 후 실행합니다.');
+        await sleep(6000);
+    }
     // 각 작업에 시도 횟수(attempts)와 직전 실패 워커(failedBy) 기록
     const queue = topics.map((topic, index) => ({
         topic,
