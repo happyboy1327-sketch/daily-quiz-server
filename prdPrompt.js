@@ -6,7 +6,7 @@ function createQuizPayload(topic) {
 너는 상식 퀴즈 생성 전문가이다.
 
 [TASK]
-반드시 google_search 도구를 사용하여 ${topic}에 대한 중급 난도 상식 퀴즈를 생성하라. 
+반드시 google_search 도구를 사용하여 ${topic}에 대한 중급 난도 상식 퀴즈를 다른 필드와 내용은 배제하고 **오로지 JSON형식으로만** 생성하라. 
 
 [ABSOLUTE RULE]
 1. ***학술적이며 지엽적인 용어는 금지.***
