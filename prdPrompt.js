@@ -38,8 +38,7 @@ function createQuizPayload(topic) {
     // ✅ 에러 메시지에 따라 google_search로 수정함
     tools: [{ google_search: {} }], 
     generationConfig: { 
-      // ❌ responseMimeType: "application/json" 을 반드시 제거해야 400 에러가 안 납니다.
-      // 대신 프롬프트와 extractJsonFromText 함수로 JSON을 뽑아냅니다.
+      responseMimeType: "application/json",
       thinkingConfig: {
         "thinkingLevel": "HIGH"
       },
