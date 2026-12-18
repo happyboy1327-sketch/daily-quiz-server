@@ -91,20 +91,60 @@ app.use((req, res, next) => {
 
 
 function extractJsonFromText(rawText) {
+    if (typeof rawText !== 'string' || !rawText.trim()) {
+        throw new Error('응답 텍스트가 비어 있습니다.');
+    }
+
     let text = rawText.trim();
 
-    if (text.includes("```")) {
-        text = text.replace(/```[a-z]*\n?/gi, "").replace(/```/g, "").trim();
+    // 1. 코드펜스 제거 (json, JSON, 일반 코드펜스 지원)
+    text = text
+        .replace(/```(?:json)?\s*/gi, '')
+        .replace(/```\s*/g, '')
+        .replace(/^``(?:json)?\s*/i, '')
+        .replace(/``\s*$/g, '')
+        .trim();
+
+    // 2. JSON 시작 위치 탐색
+    const start = text.indexOf('{');
+
+    if (start === -1) {
+        throw new Error('JSON 시작 위치를 찾을 수 없습니다.');
     }
 
-    const start = text.indexOf("{");
-    const end = text.lastIndexOf("}");
+    // 3. 문자열 내부의 중괄호를 구분하며 JSON 끝 위치 탐색
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
 
-    if (start === -1 || end === -1) {
-        throw new Error("JSON 구조를 찾을 수 없습니다.");
+    for (let i = start; i < text.length; i++) {
+        const char = text[i];
+
+        if (inString) {
+            if (escaped) {
+                escaped = false;
+            } else if (char === '\\') {
+                escaped = true;
+            } else if (char === '"') {
+                inString = false;
+            }
+            continue;
+        }
+
+        if (char === '"') {
+            inString = true;
+        } else if (char === '{') {
+            depth++;
+        } else if (char === '}') {
+            depth--;
+
+            if (depth === 0) {
+                return text.slice(start, i + 1);
+            }
+        }
     }
 
-    return text.slice(start, end + 1);
+    throw new Error('JSON 구조가 완성되지 않았습니다.');
 }
 
 const geminiClient = axios.create({
