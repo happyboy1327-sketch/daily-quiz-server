@@ -313,17 +313,17 @@ const SLOT_START_STAGGER_MS = 37500;
 const POOL_WORKERS = [WORKERS[0], WORKERS[1]].slice(0, MAX_PARALLEL);
 
 // 서버(워커 프로세스) 최초 부팅 시 단 1회만 5초 대기하는 Promise
-const bootDelayPromise = (async () => {
+/*const bootDelayPromise = (async () => {
     console.log('[워커 부팅] 최초 부팅 감지: 5초 지연 시작...');
     await sleep(5000);
     console.log('[워커 부팅] 5초 지연 완료. 요청 처리 준비됨.');
-})();
+})();*/
 
 /**
  * 징검다리식 워커 풀 (실패 작업 타 워커 이관 및 동적 대기 시간 적용)
  */
 async function runWorkerPool(workers, topics) {
-    await bootDelayPromise;
+    /*await*/
     
     // 각 작업에 시도 횟수(attempts)와 직전 실패 워커(failedBy) 기록
     const queue = topics.map((topic, index) => ({
