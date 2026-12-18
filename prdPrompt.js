@@ -20,8 +20,8 @@ function createQuizPayload(topic) {
 [JSON SCHEMA]
 {
   "topic": "${topic}",
-  "concept_summary": "출제할 핵심 내용 짧게 1줄 요약",
-  "question": "120자 이내의 질문",
+  "concept_summary": "출제할 핵심 내용 요약",
+  "question": "질문",
   "choices": ["보기1", "보기2", "보기3", "보기4"],
   "correctAnswerIndex": 0,
   "correctAnswerText": "정답 텍스트",
