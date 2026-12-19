@@ -353,10 +353,10 @@ if (!parsed) {
 
 const MAX_PARALLEL = 2;
 
-const BASE_DELAY_MS = 12000;
+const BASE_DELAY_MS = 13000;
 const EXTENDED_DELAY_MS = 24000;
 
-const SLOT_START_STAGGER_MS = 20000;
+const SLOT_START_STAGGER_MS = 30000;
 
 const POOL_WORKERS = WORKERS
     .slice(0, MAX_PARALLEL)
@@ -410,7 +410,7 @@ async function runWorkerPool(workers, topics) {
                         break;
                     }
 
-                    await sleep(500);
+                    await sleep(540);
                     continue;
                 }
 
