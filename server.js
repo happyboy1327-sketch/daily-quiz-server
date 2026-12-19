@@ -276,6 +276,7 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
         console.log(`[${worker.name}] API 응답 상태: ${response.status}`);
 
 const candidate = response.data?.candidates?.[0];
+        const parts = candidate?.content?.parts;
 
 // thought 표시된 파트는 제외하고, 텍스트 파트를 전부 모음
 const textParts = parts
