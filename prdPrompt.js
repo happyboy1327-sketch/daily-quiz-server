@@ -1,6 +1,7 @@
 // prdPrompt.js
 
 function createQuizPayload(topic) {
+  const systemPrompt = `출력은 JSON 객체 하나만 허용한다. 사고 과정, 초안, 설명, 코드펜스는 출력하지 않는다.`;
   const promptText = `
 [ROLE]
 너는 상식 퀴즈 생성 전문가이다.
@@ -31,10 +32,13 @@ function createQuizPayload(topic) {
 `;
 
   return {
-    contents: [{
-      role: 'user',
-      parts: [{ text: promptText }]
-    }],
+  systemInstruction: {
+    parts: [{ text: systemPrompt }]
+  },
+  contents: [{
+    role: 'user',
+    parts: [{ text: promptText }]
+  }],
     // ✅ 에러 메시지에 따라 google_search로 수정함
     tools: [{ google_search: {} }], 
     generationConfig: { 
