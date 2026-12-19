@@ -37,8 +37,8 @@ function createQuizPayload(topic) {
     }],
     // ✅ 에러 메시지에 따라 google_search로 수정함
     tools: [{ google_search: {} }], 
-    generation_config: { 
-      mime_type: "application/json",
+    generationConfig: { 
+      responseMimeType: "application/json",
       thinkingConfig: {
         "includeThoughts": false, 
         "thinkingLevel": "HIGH"
