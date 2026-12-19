@@ -309,7 +309,7 @@ for (let i = textParts.length - 1; i >= 0; i--) {
 if (!parsed) {
     console.error(
         `[${worker.name}] 모든 파트에서 JSON 추출 실패`,
-        textParts.map(t => t.slice(0, 200))
+        textParts.map(t => t.slice(0, 300))
     );
     throw new Error('JSON 추출 실패');
 }
@@ -353,10 +353,10 @@ if (!parsed) {
 
 const MAX_PARALLEL = 2;
 
-const BASE_DELAY_MS = 13000;
-const EXTENDED_DELAY_MS = 24000;
+const BASE_DELAY_MS = 14500;
+const EXTENDED_DELAY_MS = 25000;
 
-const SLOT_START_STAGGER_MS = 30000;
+const SLOT_START_STAGGER_MS = 36000;
 
 const POOL_WORKERS = WORKERS
     .slice(0, MAX_PARALLEL)
