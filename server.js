@@ -211,7 +211,7 @@ async function postWithRetry(
             });
 
             if ((status === 429 || status >= 500) && attempt < maxRetries) {
-                let delay = 6200 * Math.pow(2, attempt) + Math.random() * 880;
+                let delay = 6950 * Math.pow(2, attempt) + Math.random() * 880;
 
                 if (status === 503) {
                     worker503Times[worker.name] = Date.now();
