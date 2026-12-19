@@ -275,34 +275,43 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
 
         console.log(`[${worker.name}] API 응답 상태: ${response.status}`);
 
-        const parts = response.data?.candidates?.[0]?.content?.parts;
+const candidate = response.data?.candidates?.[0];
 
-        if (!Array.isArray(parts)) {
-            throw new Error('응답에 content.parts가 없습니다.');
-        }
+// thought 표시된 파트는 제외하고, 텍스트 파트를 전부 모음
+const textParts = parts
+    .filter(p =>
+        typeof p.text === 'string' &&
+        p.text.trim() &&
+        p.thought !== true
+    )
+    .map(p => p.text.trim());
 
-        const textPart = parts.find(p =>
-            typeof p.text === 'string' && p.text.trim()
-        );
-
-        if (!textPart) {
-            throw new Error('텍스트 응답이 없습니다.');
-        }
-
-        const rawText = textPart.text.trim();
-
-console.log(`[${worker.name}] 원본 응답:`, rawText);
-
-let cleanJson;
-
-try {
-    cleanJson = extractJsonFromText(rawText);
-} catch (err) {
-    console.error(`[${worker.name}] JSON 추출 실패. 원본 응답 확인 필요`);
-    throw err;
+if (textParts.length === 0) {
+    throw new Error('텍스트 응답이 없습니다.');
 }
 
-const parsed = JSON.parse(cleanJson);
+console.log(
+    `[${worker.name}] parts=${parts.length}, textParts=${textParts.length}, finishReason=${candidate?.finishReason}`
+);
+
+// 마지막 파트부터 거꾸로 훑으며 JSON으로 파싱되는 첫 파트를 채택
+let parsed = null;
+for (let i = textParts.length - 1; i >= 0; i--) {
+    try {
+        parsed = JSON.parse(extractJsonFromText(textParts[i]));
+        break;
+    } catch (_) {
+        // 다음 파트 시도
+    }
+}
+
+if (!parsed) {
+    console.error(
+        `[${worker.name}] 모든 파트에서 JSON 추출 실패`,
+        textParts.map(t => t.slice(0, 200))
+    );
+    throw new Error('JSON 추출 실패');
+}
 
         if (
             typeof parsed.question !== 'string' ||
