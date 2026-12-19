@@ -40,7 +40,7 @@ function createQuizPayload(topic) {
     generationConfig: { 
       mime_type: "application/json",
       thinkingConfig: {
-        "includeThoughts": false
+        "includeThoughts": false, 
         "thinkingLevel": "HIGH"
       },
       temperature: 0.3 
