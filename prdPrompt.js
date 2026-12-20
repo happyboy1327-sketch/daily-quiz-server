@@ -15,7 +15,8 @@ function createQuizPayload(topic) {
 3. 공신력 높은 문헌 및 정보와 정확한 사실 및 용어를 확인할 것.
 4. 불필요한 내용 및 인삿말, 불렛 없이 **오직 순수한 JSON 객체 하나만 출력하라.**
 5. 복수 정답으로 오류출제 절대 금지.
-6. choices는 정확히 4개의 보기 문자열이며, correctAnswerIndex는 0부터 시작.
+6. **topic이 '역사'인 경우, 한국사롸 세계사를 번갈아가며 낼 것.**
+7. choices는 정확히 4개의 보기 문자열이며, correctAnswerIndex는 0부터 시작.
 
 
 [JSON SCHEMA]
