@@ -475,6 +475,9 @@ async function runWorkerPool(workers, topics) {
 
                     const waitStart = Date.now();
                     let targetDelay = BASE_DELAY_MS;
+                    console.log(
+                    `[${worker.name}] 기본 ${BASE_DELAY_MS / 1000}초 대기 시작 (남은 ${queue.length}개)`
+                );
 
                     while (Date.now() - waitStart < targetDelay) {
 
