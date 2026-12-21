@@ -314,7 +314,7 @@ for (let i = textParts.length - 1; i >= 0; i--) {
 if (!parsed) {
     console.error(
         `[${worker.name}] 모든 파트에서 JSON 추출 실패`,
-        textParts.map(t => t.slice(0, 300))
+        textParts.map(t => t.slice(0, 220))
     );
     throw new Error('JSON 추출 실패');
 }
@@ -385,6 +385,7 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
     const results = new Array(topics.length).fill(null);
 
     const lastJobStartTime = {};
+    
 
     let activeJobs = 0;
     let runningWorkers = workers.filter(w => w.apiKey).length;
@@ -448,13 +449,14 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
 
                 } else if (
                     job.index === topics.length - 1 &&
-                    failureStatus === 503 &&
+                    job.attempts < MAX_REASSIGN_ATTEMPTS &&
                     emergencyWorker?.apiKey
                 ) {
                     console.warn(
                         `[${worker.name}] 마지막 문제 503 -> 5.2초 후 WORKER-3 단독 재생성`
                     );
-
+                    job.attempts++;
+                    job.failedBy = worker.name;
                     await sleep(5200);
 
                     const emergencyResult = await generateSingleQuiz(
