@@ -463,12 +463,10 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                         true
                     );
 
-                        results[job.index] = emergencyResult;
-                    } else {
-                        console.error('[WORKER-3] 마지막 문제 비상 생성 실패');
-                    }
+                        results[job.index] = emergencyResult;       
 
                 } else {
+                    if (worker.name == 'WORKER-3' && (!emergencyResult)) console.error('[WORKER-3] 마지막 문제 비상 생성 실패');
 
                     console.error(
                         `[${worker.name}] ${job.topic} 최종 실패`
