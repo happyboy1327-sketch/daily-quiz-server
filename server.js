@@ -159,8 +159,7 @@ const geminiClient = axios.create({
 // 워커별 최근 503 발생 시각
 const worker503Times = {
     'WORKER-1': 0,
-    'WORKER-2': 0, 
-    'WORKER-3': 0
+    'WORKER-2': 0
 };
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -247,7 +246,7 @@ async function postWithRetry(
 async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = false) {
     if (!worker.apiKey) {
         console.error(`[${worker.name}] API 키 미설정`);
-        onFailure?.();
+        onFailure?.(err);
         return null;
     }
 
@@ -352,7 +351,7 @@ if (!parsed) {
             data: err.response?.data
         });
 
-        onFailure?.();
+        onFailure?.(err);
         return null;
     }
 }
@@ -364,17 +363,22 @@ const EXTENDED_DELAY_MS = 24000;
 
 const SLOT_START_STAGGER_MS = 34000;
 
-const POOL_WORKERS = WORKERS.filter(w => w.apiKey);
+const POOL_WORKERS = WORKERS
+    .slice(0, MAX_PARALLEL)
+    .filter(w => w.apiKey);
+
+const EMERGENCY_WORKER = WORKERS.find(
+    w => w.name === 'WORKER-3' && w.apiKey
+);
 
 
-async function runWorkerPool(workers, topics) {
+async function runWorkerPool(workers, topics, emergencyWorker) {
 
     const queue = topics.map((topic, index) => ({
         topic,
         index,
         attempts: 0,
         failedBy: null,
-        forceWorker3: false,
         notBefore: 0
     }));
 
@@ -382,16 +386,14 @@ async function runWorkerPool(workers, topics) {
 
     const lastJobStartTime = {};
 
-    const MAX_REASSIGN_ATTEMPTS = 1;
-
     let activeJobs = 0;
     let runningWorkers = workers.filter(w => w.apiKey).length;
 
     async function runSlot(worker, slotNo) {
 
-        if (worker.name === 'WORKER-2' && SLOT_START_STAGGER_MS > 0) {
-      await sleep(SLOT_START_STAGGER_MS);
-  }
+        if (slotNo > 0 && SLOT_START_STAGGER_MS > 0) {
+            await sleep(SLOT_START_STAGGER_MS);
+        }
 
         console.log(`[${worker.name}] 슬롯 시작`);
 
@@ -405,10 +407,7 @@ async function runWorkerPool(workers, topics) {
                 const jobIndex = queue.findIndex(job =>
                     job.notBefore <= now &&
                     (
-                    job.forceWorker3
-                    ? worker.name === 'WORKER-3'
-                    : worker.name !== 'WORKER-3' &&
-                    job.failedBy !== worker.name
+                        job.failedBy !== worker.name
                     )
                 );
 
@@ -434,10 +433,9 @@ async function runWorkerPool(workers, topics) {
                     result = await generateSingleQuiz(
                         job.topic,
                         worker,
-                        null,
                         err => {
-             failureStatus = err?.response?.status ?? null;
-             },
+                            failureStatus = err?.response?.status ?? null;
+                        },
                         job.index === topics.length - 1
                     );
                 } finally {
@@ -451,21 +449,28 @@ async function runWorkerPool(workers, topics) {
                 } else if (
                     job.index === topics.length - 1 &&
                     failureStatus === 503 &&
-                    worker.name !== 'WORKER-3' &&
-                    job.attempts < MAX_REASSIGN_ATTEMPTS &&
-                    workers.some(w => w.apiKey && w.name === 'WORKER-3')
+                    emergencyWorker?.apiKey
                 ) {
-
-                    job.attempts++;
-                    job.failedBy = worker.name;
-                    job.forceWorker3 = true;
-                    job.notBefore = Date.now() + 5200;
-
-                    queue.push(job);
-
                     console.warn(
-                        `[${worker.name}] 마지막 문제 실패 -> 5.2초 후 워커3으로 이관`
+                        `[${worker.name}] 마지막 문제 503 -> 5.2초 후 WORKER-3 단독 재생성`
                     );
+
+                    await sleep(5200);
+
+                    const emergencyResult = await generateSingleQuiz(
+                        job.topic,
+                        emergencyWorker,
+                        null,
+                        true
+                    );
+
+                    if (emergencyResult) {
+                        results[job.index] = emergencyResult;
+                        done++;
+                        console.log('[WORKER-3] 마지막 문제 비상 생성 성공');
+                    } else {
+                        console.error('[WORKER-3] 마지막 문제 비상 생성 실패');
+                    }
 
                 } else {
 
@@ -595,7 +600,8 @@ app.post('/api/quiz', async (req, res) => {
         // (결과는 주제 순서대로 반환, 실패한 문제는 제외)
         MASTER_QUIZ_DATA = await runWorkerPool(
             POOL_WORKERS,
-            shuffledTopics
+            shuffledTopics,
+            EMERGENCY_WORKER
         );
 
         console.log(
