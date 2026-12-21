@@ -183,11 +183,6 @@ async function postWithRetry(
         } catch (err) {
             const status = err.response?.status;
 
-            if (isLastProblem && status === 503) {
-                console.warn(`[${worker.name}] 마지막 문제 503 발생: 즉시 다른 워커로 이관`);
-                throw err;
-            }
-
             console.error('[GEMINI API DEBUG]', {
                 timestamp: new Date().toISOString(),
                 attempt: attempt + 1,
@@ -459,7 +454,8 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                     job.failedBy = worker.name;
                     await sleep(5200);
 
-                    const emergencyResult = await generateSingleQuiz(
+                    let emergencyResult = null
+                    emergencyResult = await generateSingleQuiz(
                         job.topic,
                         emergencyWorker,
                         null,
