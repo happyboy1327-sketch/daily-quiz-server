@@ -385,6 +385,9 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
     const results = new Array(topics.length).fill(null);
 
     const lastJobStartTime = {};
+
+    const MAX_REASSIGN_ATTEMPTS = 1;
+
     
 
     let activeJobs = 0;
