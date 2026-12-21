@@ -176,7 +176,7 @@ async function postWithRetry(
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
             try {
             // 요청 직전 0.3~1.2초 랜덤 지연
-            await sleep(2400 + Math.random() * 580);
+            await sleep(2400 + Math.random() * 860);
             return await geminiClient.post(url, payload, {
                 headers: { 'x-goog-api-key': apiKey }
             });
@@ -358,10 +358,10 @@ if (!parsed) {
 
 const MAX_PARALLEL = 2;
 
-const BASE_DELAY_MS = 12100;
-const EXTENDED_DELAY_MS = 24000;
+const BASE_DELAY_MS = 13000;
+const EXTENDED_DELAY_MS = 28000;
 
-const SLOT_START_STAGGER_MS = 34000;
+const SLOT_START_STAGGER_MS = 33000;
 
 const POOL_WORKERS = WORKERS
     .slice(0, MAX_PARALLEL)
