@@ -428,15 +428,12 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                 lastJobStartTime[worker.name] = Date.now();
 
                 let result = null;
-                let failureStatus = null;
 
                 try {
                     result = await generateSingleQuiz(
                         job.topic,
                         worker,
-                        err => {
-                            failureStatus = err?.response?.status ?? null;
-                        },
+                        null,
                         job.index === topics.length - 1
                     );
                 } finally {
@@ -466,7 +463,6 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                         true
                     );
 
-                    if (emergencyResult) {
                         results[job.index] = emergencyResult;
                         done++;
                         console.log('[WORKER-3] 마지막 문제 비상 생성 성공');
