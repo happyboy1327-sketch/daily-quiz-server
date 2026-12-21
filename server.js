@@ -159,7 +159,8 @@ const geminiClient = axios.create({
 // 워커별 최근 503 발생 시각
 const worker503Times = {
     'WORKER-1': 0,
-    'WORKER-2': 0
+    'WORKER-2': 0, 
+    'WORKER-3': 0
 };
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -363,9 +364,7 @@ const EXTENDED_DELAY_MS = 24000;
 
 const SLOT_START_STAGGER_MS = 34000;
 
-const POOL_WORKERS = WORKERS
-    .slice(0, MAX_PARALLEL)
-    .filter(w => w.apiKey);
+const POOL_WORKERS = WORKERS.filter(w => w.apiKey);
 
 
 async function runWorkerPool(workers, topics) {
@@ -375,6 +374,7 @@ async function runWorkerPool(workers, topics) {
         index,
         attempts: 0,
         failedBy: null,
+        forceWorker3: false,
         notBefore: 0
     }));
 
@@ -389,9 +389,9 @@ async function runWorkerPool(workers, topics) {
 
     async function runSlot(worker, slotNo) {
 
-        if (slotNo > 0 && SLOT_START_STAGGER_MS > 0) {
-            await sleep(SLOT_START_STAGGER_MS);
-        }
+        if (worker.name === 'WORKER-2' && SLOT_START_STAGGER_MS > 0) {
+      await sleep(SLOT_START_STAGGER_MS);
+  }
 
         console.log(`[${worker.name}] 슬롯 시작`);
 
@@ -405,7 +405,10 @@ async function runWorkerPool(workers, topics) {
                 const jobIndex = queue.findIndex(job =>
                     job.notBefore <= now &&
                     (
-                        job.failedBy !== worker.name
+                    job.forceWorker3
+                    ? worker.name === 'WORKER-3'
+                    : worker.name !== 'WORKER-3' &&
+                    job.failedBy !== worker.name
                     )
                 );
 
@@ -425,12 +428,16 @@ async function runWorkerPool(workers, topics) {
                 lastJobStartTime[worker.name] = Date.now();
 
                 let result = null;
+                let failureStatus = null;
 
                 try {
                     result = await generateSingleQuiz(
                         job.topic,
                         worker,
                         null,
+                        err => {
+             failureStatus = err?.response?.status ?? null;
+             },
                         job.index === topics.length - 1
                     );
                 } finally {
@@ -443,20 +450,21 @@ async function runWorkerPool(workers, topics) {
 
                 } else if (
                     job.index === topics.length - 1 &&
+                    failureStatus === 503 &&
+                    worker.name !== 'WORKER-3' &&
                     job.attempts < MAX_REASSIGN_ATTEMPTS &&
-                    workers.some(w =>
-                        w.apiKey && w.name !== worker.name
-                    )
+                    workers.some(w => w.apiKey && w.name === 'WORKER-3')
                 ) {
 
                     job.attempts++;
                     job.failedBy = worker.name;
+                    job.forceWorker3 = true;
                     job.notBefore = Date.now() + 5200;
 
                     queue.push(job);
 
                     console.warn(
-                        `[${worker.name}] 마지막 문제 실패 -> 다른 워커로 이관`
+                        `[${worker.name}] 마지막 문제 실패 -> 5.2초 후 워커3으로 이관`
                     );
 
                 } else {
