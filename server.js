@@ -464,8 +464,6 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                     );
 
                         results[job.index] = emergencyResult;
-                        done++;
-                        console.log('[WORKER-3] 마지막 문제 비상 생성 성공');
                     } else {
                         console.error('[WORKER-3] 마지막 문제 비상 생성 실패');
                     }
