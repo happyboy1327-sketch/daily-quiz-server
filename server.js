@@ -257,9 +257,9 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
 
     // WORKER-2만 프록시를 사용하고, 나머지 워커는 기존 Google API를 직접 호출
     const API_BASE_URL =
-        worker.name === 'WORKER-2'
-            ? GEMINI_PROXY_BASE_URL
-            : GEMINI_BASE_URL;
+        worker.name === 'WORKER-1'
+            ? GEMINI_BASE_URL
+            : GEMINI_PROXY_BASE_URL;
 
     const API_URL =
         `${API_BASE_URL}/v1beta/models/${encodeURIComponent(worker.model)}:generateContent`;
