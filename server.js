@@ -150,7 +150,7 @@ function extractJsonFromText(rawText) {
 
 const geminiClient = axios.create({
     headers: { 'Content-Type': 'application/json' },
-    timeout: 90800
+    timeout: 98800
 });
 
 // ==========================================
@@ -176,12 +176,17 @@ async function postWithRetry(
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
             try {
             // 요청 직전 0.3~1.2초 랜덤 지연
-            if (worker.name === 'WORKER-1') await sleep(2400 + Math.random() * 800);
+            await sleep(2400 + Math.random() * 860);
             return await geminiClient.post(url, payload, {
                 headers: { 'x-goog-api-key': apiKey }
             });
         } catch (err) {
             const status = err.response?.status;
+
+            if (isLastProblem && status === 503) {
+                console.warn(`[${worker.name}] 마지막 문제 503 발생: 즉시 다른 워커로 이관`);
+                throw err;
+            }
 
             console.error('[GEMINI API DEBUG]', {
                 timestamp: new Date().toISOString(),
@@ -206,7 +211,7 @@ async function postWithRetry(
             });
 
             if ((status === 429 || status >= 500) && attempt < maxRetries) {
-                let delay = 6200 * Math.pow(2, attempt) + Math.random() * 770;
+                let delay = 6000 * Math.pow(2, attempt) + Math.random() * 780;
 
                 if (status === 503) {
                     worker503Times[worker.name] = Date.now();
@@ -241,8 +246,8 @@ async function postWithRetry(
 async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = false) {
     if (!worker.apiKey) {
         console.error(`[${worker.name}] API 키 미설정`);
-        onFailure?.(new Error('API 키 미설정'));
-        return { ok: false, status: null };
+        onFailure?.(err);
+        return null;
     }
 
     const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com';
@@ -250,6 +255,7 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
         process.env.GEMINI_PROXY_URL || GEMINI_BASE_URL
     ).replace(/\/+$/, '');
 
+    // WORKER-2만 프록시를 사용하고, 나머지 워커는 기존 Google API를 직접 호출
     const API_BASE_URL =
         worker.name === 'WORKER-1'
             ? GEMINI_BASE_URL
@@ -260,9 +266,6 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
 
     console.log(`\n[${worker.name}] 주제: ${topic} 생성 중...`);
 
-    // WORKER-3는 재시도 없이(0회) 1번만 시도하고 실패 시 즉시 종료
-    const maxRetries = worker.name === 'WORKER-3' ? 0 : 2;
-
     try {
         const payload = createQuizPayload(topic);
 
@@ -271,38 +274,50 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
             payload,
             worker.apiKey,
             worker,
-            maxRetries,
+            2,
             isLastProblem
         );
 
         console.log(`[${worker.name}] API 응답 상태: ${response.status}`);
 
-        const candidate = response.data?.candidates?.[0];
-        const parts = candidate?.content?.parts || [];
+const candidate = response.data?.candidates?.[0];
+        const parts = candidate?.content?.parts;
 
-        const textParts = parts
-            .filter(p =>
-                typeof p.text === 'string' &&
-                p.text.trim() &&
-                p.thought !== true
-            )
-            .map(p => p.text.trim());
+// thought 표시된 파트는 제외하고, 텍스트 파트를 전부 모음
+const textParts = parts
+    .filter(p =>
+        typeof p.text === 'string' &&
+        p.text.trim() &&
+        p.thought !== true
+    )
+    .map(p => p.text.trim());
 
-        if (textParts.length === 0) {
-            throw new Error('텍스트 응답이 없습니다.');
-        }
+if (textParts.length === 0) {
+    throw new Error('텍스트 응답이 없습니다.');
+}
 
-        let parsed = null;
-        for (let i = textParts.length - 1; i >= 0; i--) {
-            try {
-                parsed = JSON.parse(extractJsonFromText(textParts[i]));
-                break;
-            } catch (_) {}
-        }
+console.log(
+    `[${worker.name}] parts=${parts.length}, textParts=${textParts.length}, finishReason=${candidate?.finishReason}`
+);
 
-        if (!parsed) {
-            throw new Error('JSON 추출 실패');
-        }
+// 마지막 파트부터 거꾸로 훑으며 JSON으로 파싱되는 첫 파트를 채택
+let parsed = null;
+for (let i = textParts.length - 1; i >= 0; i--) {
+    try {
+        parsed = JSON.parse(extractJsonFromText(textParts[i]));
+        break;
+    } catch (_) {
+        // 다음 파트 시도
+    }
+}
+
+if (!parsed) {
+    console.error(
+        `[${worker.name}] 모든 파트에서 JSON 추출 실패`,
+        textParts.map(t => t.slice(0, 220))
+    );
+    throw new Error('JSON 추출 실패');
+}
 
         if (
             typeof parsed.question !== 'string' ||
@@ -319,39 +334,34 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
         console.log(`[${worker.name}] [SUCCESS] ${topic} 생성 완료`);
 
         return {
-            ok: true,
-            data: {
-                topic,
-                question: parsed.question,
-                choices: parsed.choices,
-                correctAnswerIndex: parsed.correctAnswerIndex,
-                correctAnswerText:
-                    parsed.correctAnswerText ||
-                    parsed.choices[parsed.correctAnswerIndex],
-                explanation: parsed.explanation
-            }
+            topic,
+            question: parsed.question,
+            choices: parsed.choices,
+            correctAnswerIndex: parsed.correctAnswerIndex,
+            correctAnswerText:
+                parsed.correctAnswerText ||
+                parsed.choices[parsed.correctAnswerIndex],
+            explanation: parsed.explanation
         };
 
     } catch (err) {
-        const status = err.response?.status || null;
         console.error(`[${worker.name}] [FAILED - ${topic}]`, {
-            status,
+            status: err.response?.status,
             message: err.message,
             data: err.response?.data
         });
 
         onFailure?.(err);
-        return { ok: false, status };
+        return null;
     }
 }
 
-
 const MAX_PARALLEL = 2;
 
-const BASE_DELAY_MS = 14000;
+const BASE_DELAY_MS = 13000;
 const EXTENDED_DELAY_MS = 28000;
 
-const SLOT_START_STAGGER_MS = 37000;
+const SLOT_START_STAGGER_MS = 33000;
 
 const POOL_WORKERS = WORKERS
     .slice(0, MAX_PARALLEL)
@@ -411,8 +421,7 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                         break;
                     }
 
-                        await sleep(530);
-
+                    await sleep(540);
                     continue;
                 }
 
@@ -437,30 +446,9 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                 if (result) {
                     results[job.index] = result;
                     done++;
-                
-
-                let resObj = { ok: false, status: null };
-
-                try {
-                    resObj = await generateSingleQuiz(
-                        job.topic,
-                        worker,
-                        null,
-                        job.index === topics.length - 1
-                    );
-                } finally {
-                    activeJobs--;
-                }
-
-                    const isActualLastProblem = queue.length === 0 && activeJobs === 0
-
-                if (resObj.ok) {
-                    results[job.index] = resObj.data;
-                    done++;
 
                 } else if (
-                    isActualLastProblem &&
-                    resObj.status === 503 &&
+                    job.index === topics.length - 1 &&
                     job.attempts < MAX_REASSIGN_ATTEMPTS &&
                     emergencyWorker?.apiKey
                 ) {
@@ -471,27 +459,22 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                     job.failedBy = worker.name;
                     await sleep(5200);
 
-                    const emergencyRes = await generateSingleQuiz(
+                    const emergencyResult = await generateSingleQuiz(
                         job.topic,
                         emergencyWorker,
                         null,
                         true
                     );
 
-                    if (emergencyRes.ok) {
-                        results[job.index] = emergencyRes.data;
-                    } else {
-                        console.error(
-                            `[WORKER-3] 마지막 문제 비상 생성 실패 (status: ${emergencyRes.status}) -> 재시도 없이 즉시 종료`
-                        );
-                    }
+                        results[job.index] = emergencyResult;       
 
                 } else {
+                    if (worker.name == 'WORKER-3' && (!emergencyResult)) console.error('[WORKER-3] 마지막 문제 비상 생성 실패');
+
                     console.error(
-                        `[${worker.name}] ${job.topic} 최종 실패 (status: ${resObj.status})`
+                        `[${worker.name}] ${job.topic} 최종 실패`
                     );
                 }
-
 
                 // 다음 작업 전 대기
                 const hasRemainingForSelf = queue.some(
@@ -530,8 +513,8 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                     }
                 }
             }
-            }
-            } finally {
+
+        } finally {
             runningWorkers--;
 
             console.log(
