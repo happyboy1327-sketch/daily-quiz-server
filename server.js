@@ -245,7 +245,7 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
         return { ok: false, status: null };
     }
 
-    const GEMINI_BASE_URL = 'https://googleapis.com';
+    const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com';
     const GEMINI_PROXY_BASE_URL = (
         process.env.GEMINI_PROXY_URL || GEMINI_BASE_URL
     ).replace(/\/+$/, '');
