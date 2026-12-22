@@ -159,10 +159,12 @@ const BASE_DELAY_MS = 14000;
 const GOOGLE_MIN_GAP_MS = BASE_DELAY_MS;
 const GOOGLE_503_EXTRA_GAP_MS = 4600;
 const GOOGLE_503_WINDOW_MS = 7000;
+const WORKER_2_START_DELAY_MS = 37000;
 
 let googleChain = Promise.resolve();
 let lastGoogleEndAt = 0;
 let lastGoogle503At = 0;
+let worker1StartedAt = 0;
 
 function createAbortError() {
     const err = new Error('요청이 취소되었습니다.');
@@ -468,6 +470,16 @@ async function runWorkerPool(workers, topics, emergencyWorker, signal) {
 
     async function runSlot(worker) {
         console.log(`[${worker.name}] 슬롯 시작`);
+
+        if (worker.name === 'WORKER-1') {
+            worker1StartedAt = Date.now();
+       } else if (worker.name === 'WORKER-2' && worker1StartedAt > 0) {
+            const waitMs = worker1StartedAt + WORKER_2_START_DELAY_MS - Date.now();
+            if (waitMs > 0) {
+               console.log(`[WORKER-2] WORKER-1 시작 후 ${(waitMs / 1000).toFixed(1)}초 대기`);
+                await sleep(waitMs, signal);
+            }
+        }
 
         let done = 0;
 
