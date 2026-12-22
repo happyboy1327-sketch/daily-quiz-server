@@ -174,7 +174,7 @@ function timetro() {
         }).format(new Date())
     );
 
-    return (kstHour >= 16 && kstHour < 22) ? 7500 : 6600;
+    return (kstHour >= 16 && kstHour < 22) ? 7500 : 6800;
 }
 
 
