@@ -437,8 +437,9 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                 if (result) {
                     results[job.index] = result;
                     done++;
+                
 
-                                let resObj = { ok: false, status: null };
+                let resObj = { ok: false, status: null };
 
                 try {
                     resObj = await generateSingleQuiz(
@@ -529,8 +530,8 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                     }
                 }
             }
-
-        } finally {
+            }
+            } finally {
             runningWorkers--;
 
             console.log(
