@@ -340,6 +340,11 @@ if (!parsed) {
         };
 
     } catch (err) {
+        if (isAbortError(err)) {
+            console.warn(`[${worker.name}] [ABORTED - ${topic}]`);
+            onFailure?.(err);
+            return null;
+        }
         console.error(`[${worker.name}] [FAILED - ${topic}]`, {
             status: err.response?.status,
             message: err.message,
@@ -416,7 +421,13 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                         break;
                     }
 
-                    await sleep(530);
+                    try {
+                        await sleep(530);
+                    } catch (err) {
+                        if (isAbortError(err)) break;
+                        throw err;
+                    }
+
                     continue;
                 }
 
