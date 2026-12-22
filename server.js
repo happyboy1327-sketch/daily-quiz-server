@@ -451,12 +451,14 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                     activeJobs--;
                 }
 
+                    const isActualLastProblem = queue.length === 0 && activeJobs === 0
+
                 if (resObj.ok) {
                     results[job.index] = resObj.data;
                     done++;
 
                 } else if (
-                    job.index === topics.length - 1 &&
+                    isActualLastProblem &&
                     resObj.status === 503 &&
                     job.attempts < MAX_REASSIGN_ATTEMPTS &&
                     emergencyWorker?.apiKey
