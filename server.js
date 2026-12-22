@@ -162,6 +162,17 @@ const worker503Times = {
     'WORKER-2': 0
 };
 
+function createAbortError() {
+    const err = new Error('요청이 취소되었습니다.');
+    err.name = 'AbortError';
+    err.code = 'ERR_CANCELED';
+    return err;
+}
+
+function isAbortError(err) {
+    return err?.code === 'ERR_CANCELED' || err?.name === 'AbortError' || err?.name === 'CanceledError';
+}
+
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // 400 이상 HTTP 에러 및 타임아웃 누적 카운터 (4회 이상 시 재시도 1회로 축소)
