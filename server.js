@@ -164,6 +164,20 @@ const worker503Times = {
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+function timetro() {
+    // 한국 시간(Asia/Seoul) 기준 현재 '시' 구하기
+    const kstHour = Number(
+        new Intl.DateTimeFormat('en-US', {
+            timeZone: 'Asia/Seoul',
+            hour: 'numeric',
+            hour12: false
+        }).format(new Date())
+    );
+
+    return (kstHour >= 16 && kstHour < 22) ? 7500 : 6600;
+}
+
+
 // 400 이상 HTTP 에러 및 타임아웃 누적 카운터 (4회 이상 시 재시도 1회로 축소)
 async function postWithRetry(
     url,
@@ -206,7 +220,7 @@ async function postWithRetry(
             });
 
             if ((status === 429 || status >= 500) && attempt < maxRetries) {
-                let delay = 7500 * Math.pow(2, attempt) + Math.random() * 780;
+                let delay = timetro() * Math.pow(2, attempt) + Math.random() * 780;
 
                 if (status === 503) {
                     worker503Times[worker.name] = Date.now();
