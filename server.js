@@ -468,6 +468,12 @@ async function runWorkerPool(workers, topics, emergencyWorker, signal) {
     const MAX_REASSIGN_ATTEMPTS = 1;
     let activeJobs = 0;
 
+    let worker1FirstGenStartedAt = 0;
+    let resolveWorker1FirstGen;
+    const worker1FirstGenPromise = new Promise(resolve => {
+        resolveWorker1FirstGen = resolve;
+    });
+
     async function runSlot(worker) {
         console.log(`[${worker.name}] 슬롯 시작`);
 
@@ -482,6 +488,7 @@ async function runWorkerPool(workers, topics, emergencyWorker, signal) {
         }
 
         let done = 0;
+        let isFirstJob = true;
 
         try {
             while (!signal?.aborted) {
@@ -508,6 +515,21 @@ async function runWorkerPool(workers, topics, emergencyWorker, signal) {
 
                 let result = null;
                 try {
+                    if (worker.name === 'WORKER-1' && isFirstJob && worker1FirstGenStartedAt === 0) {
+                        worker1FirstGenStartedAt = Date.now();
+                        resolveWorker1FirstGen();
+                    }
+
+                    if (worker.name === 'WORKER-2' && isFirstJob) {
+                        await worker1FirstGenPromise;
+                        const waitMs = worker1FirstGenStartedAt + WORKER_2_START_DELAY_MS - Date.now();
+                        if (waitMs > 0) {
+                            console.log(`[WORKER-2] WORKER-1 생성 시작 후 ${(waitMs / 1000).toFixed(1)}초 대기`);
+                            await sleep(waitMs, signal);
+                        }
+                    }
+
+                    isFirstJob = false;
                     result = await generateSingleQuiz(
                         job.topic,
                         worker,
