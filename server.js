@@ -25,11 +25,11 @@ const WORKERS = [
         model: 'gemma-4-31b-it',
         apiKey: process.env.GEMINI_API_KEY
     },
-    {   
-       id: 3,
-       name: 'WORKER-3',
-       model: 'gemma-4-26b-a4b-it',
-       apiKey: process.env.GEMINI_API_KEY_3
+    {
+        id: 3,
+        name: 'WORKER-3',
+        model: 'gemma-4-26b-a4b-it',
+        apiKey: process.env.GEMINI_API_KEY_3
     }
 ];
 
@@ -79,16 +79,15 @@ app.disable('x-powered-by');
 app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('X-XSS-Protection', '1; mode=block'); 
-    
-    if (req.path === '/api/quiz') { 
+    res.setHeader('X-XSS-Protection', '1; mode=block');
+
+    if (req.path === '/api/quiz') {
         res.setHeader('Cache-Control', 'no-cache, must-revalidate');
     } else {
         res.setHeader('Cache-Control', 'public, s-maxage=3600, max-age=3600');
     }
     next();
 });
-
 
 function extractJsonFromText(rawText) {
     if (typeof rawText !== 'string' || !rawText.trim()) {
@@ -147,44 +146,125 @@ function extractJsonFromText(rawText) {
     throw new Error('JSON 구조가 완성되지 않았습니다.');
 }
 
-
 const geminiClient = axios.create({
     headers: { 'Content-Type': 'application/json' },
     timeout: 98800
 });
 
 // ==========================================
-// 4. API 재시도
+// 4. 전역 직렬 게이트 & API 재시도
 // ==========================================
-// 워커별 최근 503 발생 시각
-const worker503Times = {
-    'WORKER-1': 0,
-    'WORKER-2': 0
-};
 
-const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const BASE_DELAY_MS = 14000;
+const GOOGLE_MIN_GAP_MS = BASE_DELAY_MS;
+const GOOGLE_503_EXTRA_GAP_MS = 4600;
+const GOOGLE_503_WINDOW_MS = 7000;
 
-// 400 이상 HTTP 에러 및 타임아웃 누적 카운터 (4회 이상 시 재시도 1회로 축소)
+let googleChain = Promise.resolve();
+let lastGoogleEndAt = 0;
+let lastGoogle503At = 0;
+
+function createAbortError() {
+    const err = new Error('요청이 취소되었습니다.');
+    err.name = 'AbortError';
+    err.code = 'ERR_CANCELED';
+    return err;
+}
+
+function isAbortError(err) {
+    return err?.code === 'ERR_CANCELED' || err?.name === 'AbortError' || err?.name === 'CanceledError';
+}
+
+function sleep(ms, signal) {
+    if (ms <= 0) return Promise.resolve();
+
+    return new Promise((resolve, reject) => {
+        if (signal?.aborted) {
+            return reject(createAbortError());
+        }
+
+        const timer = setTimeout(() => {
+            signal?.removeEventListener('abort', onAbort);
+            resolve();
+        }, ms);
+
+        const onAbort = () => {
+            clearTimeout(timer);
+            reject(createAbortError());
+        };
+
+        signal?.addEventListener('abort', onAbort, { once: true });
+    });
+}
+
+// 정상 호출, 503 재시도, WORKER-3 비상 호출 모두 이 게이트를 통과:
+// - Google 동시 실행(in-flight) 항상 1개 보장
+// - 직전 Google 응답 "완료 시점"부터 최소 GOOGLE_MIN_GAP_MS 간격 강제
+function runOnGooglePaced(taskFn, signal) {
+    const run = googleChain.then(async () => {
+        if (signal?.aborted) {
+            throw createAbortError();
+        }
+
+        let requiredGap = GOOGLE_MIN_GAP_MS;
+        if (lastGoogle503At > 0 && Date.now() - lastGoogle503At <= GOOGLE_503_WINDOW_MS) {
+            requiredGap += GOOGLE_503_EXTRA_GAP_MS;
+        }
+
+        const waitMs = Math.max(0, lastGoogleEndAt + requiredGap - Date.now());
+        if (waitMs > 0) {
+            console.log(`[GOOGLE GATE] 직전 완료 후 간격 보장: ${(waitMs / 1000).toFixed(1)}초 대기`);
+            await sleep(waitMs, signal);
+        }
+
+        if (signal?.aborted) {
+            throw createAbortError();
+        }
+
+        try {
+            return await taskFn();
+        } finally {
+            lastGoogleEndAt = Date.now();
+        }
+    });
+
+    // 이전 요청 실패 시에도 직렬 큐가 끊어지지 않도록 방지
+    googleChain = run.catch(() => {});
+    return run;
+}
+
 async function postWithRetry(
     url,
     payload,
     apiKey,
     worker,
     maxRetries = 2,
-    isLastProblem = false
+    signal
 ) {
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
-            try {
-            // 요청 직전 0.3~1.2초 랜덤 지연
-            if (worker.name === 'WORKER-1') await sleep(2400 + Math.random() * 800);
-            return await geminiClient.post(url, payload, {
-                headers: { 'x-goog-api-key': apiKey }
-            });
+        if (signal?.aborted) {
+            throw createAbortError();
+        }
+
+        try {
+            return await runOnGooglePaced(
+                () =>
+                    geminiClient.post(url, payload, {
+                        headers: { 'x-goog-api-key': apiKey },
+                        signal
+                    }),
+                signal
+            );
         } catch (err) {
+            if (isAbortError(err) || signal?.aborted) {
+                throw err;
+            }
+
             const status = err.response?.status;
 
             console.error('[GEMINI API DEBUG]', {
                 timestamp: new Date().toISOString(),
+                worker: worker.name,
                 attempt: attempt + 1,
                 maxRetries,
                 url,
@@ -209,24 +289,17 @@ async function postWithRetry(
                 let delay = 5600 * Math.pow(2, attempt) + Math.random() * 770;
 
                 if (status === 503) {
-                    worker503Times[worker.name] = Date.now();
-                    await sleep(2100);
-
-                    const otherWorker =
-                        worker.name === 'WORKER-1' ? 'WORKER-2' : 'WORKER-1';
-                    const otherTime = worker503Times[otherWorker];
-                    const simultaneous503 =
-                        otherTime > 0 &&
-                        Math.abs(worker503Times[worker.name] - otherTime) <= 7000;
-
-                    if (simultaneous503 && worker.name === 'WORKER-2') {
-                        delay += 4600;
-                        console.warn('[WORKER-2] 동시 503 감지: 추가 4.6초 지연');
-                    }
+                    lastGoogle503At = Date.now();
+                    delay += 2100;
                 }
 
-                console.warn(`[${worker.name}] ${delay / 1000}초 후 재시도 (${attempt + 1}/${maxRetries})`);
-                await sleep(delay);
+                const retryAfterSec = Number(err.response?.headers?.['retry-after']);
+                if (status === 429 && Number.isFinite(retryAfterSec) && retryAfterSec > 0) {
+                    delay = Math.max(delay, retryAfterSec * 1000);
+                }
+
+                console.warn(`[${worker.name}] ${(delay / 1000).toFixed(1)}초 후 재시도 (${attempt + 1}/${maxRetries})`);
+                await sleep(delay, signal);
                 continue;
             }
 
@@ -234,14 +307,16 @@ async function postWithRetry(
         }
     }
 }
+
 // ==========================================
 // 5. 개별 퀴즈 생성
 // ==========================================
 
-async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = false) {
+async function generateSingleQuiz(topic, worker, onFailure, signal) {
     if (!worker.apiKey) {
-        console.error(`[${worker.name}] API 키 미설정`);
-        onFailure?.(err);
+        const missingKeyErr = new Error(`[${worker.name}] API 키 미설정`);
+        console.error(missingKeyErr.message);
+        onFailure?.(missingKeyErr);
         return null;
     }
 
@@ -250,11 +325,11 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
         process.env.GEMINI_PROXY_URL || GEMINI_BASE_URL
     ).replace(/\/+$/, '');
 
-    // WORKER-2만 프록시를 사용하고, 나머지 워커는 기존 Google API를 직접 호출
+    // WORKER-2만 프록시를 사용하고, 나머지 워커(WORKER-1, WORKER-3)는 Google API를 직접 호출
     const API_BASE_URL =
-        worker.name === 'WORKER-1'
-            ? GEMINI_BASE_URL
-            : GEMINI_PROXY_BASE_URL;
+        worker.name === 'WORKER-2'
+            ? GEMINI_PROXY_BASE_URL
+            : GEMINI_BASE_URL;
 
     const API_URL =
         `${API_BASE_URL}/v1beta/models/${encodeURIComponent(worker.model)}:generateContent`;
@@ -270,49 +345,53 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
             worker.apiKey,
             worker,
             2,
-            isLastProblem
+            signal
         );
 
         console.log(`[${worker.name}] API 응답 상태: ${response.status}`);
 
-const candidate = response.data?.candidates?.[0];
+        const candidate = response.data?.candidates?.[0];
         const parts = candidate?.content?.parts;
 
-// thought 표시된 파트는 제외하고, 텍스트 파트를 전부 모음
-const textParts = parts
-    .filter(p =>
-        typeof p.text === 'string' &&
-        p.text.trim() &&
-        p.thought !== true
-    )
-    .map(p => p.text.trim());
+        if (!Array.isArray(parts)) {
+            throw new Error('응답 parts 배열이 없습니다.');
+        }
 
-if (textParts.length === 0) {
-    throw new Error('텍스트 응답이 없습니다.');
-}
+        // thought 표시된 파트는 제외하고, 텍스트 파트를 전부 모음
+        const textParts = parts
+            .filter(p =>
+                typeof p.text === 'string' &&
+                p.text.trim() &&
+                p.thought !== true
+            )
+            .map(p => p.text.trim());
 
-console.log(
-    `[${worker.name}] parts=${parts.length}, textParts=${textParts.length}, finishReason=${candidate?.finishReason}`
-);
+        if (textParts.length === 0) {
+            throw new Error('텍스트 응답이 없습니다.');
+        }
 
-// 마지막 파트부터 거꾸로 훑으며 JSON으로 파싱되는 첫 파트를 채택
-let parsed = null;
-for (let i = textParts.length - 1; i >= 0; i--) {
-    try {
-        parsed = JSON.parse(extractJsonFromText(textParts[i]));
-        break;
-    } catch (_) {
-        // 다음 파트 시도
-    }
-}
+        console.log(
+            `[${worker.name}] parts=${parts.length}, textParts=${textParts.length}, finishReason=${candidate?.finishReason}`
+        );
 
-if (!parsed) {
-    console.error(
-        `[${worker.name}] 모든 파트에서 JSON 추출 실패`,
-        textParts.map(t => t.slice(0, 220))
-    );
-    throw new Error('JSON 추출 실패');
-}
+        // 마지막 파트부터 거꾸로 훑으며 JSON으로 파싱되는 첫 파트를 채택
+        let parsed = null;
+        for (let i = textParts.length - 1; i >= 0; i--) {
+            try {
+                parsed = JSON.parse(extractJsonFromText(textParts[i]));
+                break;
+            } catch (_) {
+                // 다음 파트 시도
+            }
+        }
+
+        if (!parsed) {
+            console.error(
+                `[${worker.name}] 모든 파트에서 JSON 추출 실패`,
+                textParts.map(t => t.slice(0, 220))
+            );
+            throw new Error('JSON 추출 실패');
+        }
 
         if (
             typeof parsed.question !== 'string' ||
@@ -340,6 +419,12 @@ if (!parsed) {
         };
 
     } catch (err) {
+        if (isAbortError(err) || signal?.aborted) {
+            console.warn(`[${worker.name}] [ABORTED - ${topic}]`);
+            onFailure?.(err);
+            return null;
+        }
+
         console.error(`[${worker.name}] [FAILED - ${topic}]`, {
             status: err.response?.status,
             message: err.message,
@@ -351,12 +436,11 @@ if (!parsed) {
     }
 }
 
+// ==========================================
+// 6. 워커 풀
+// ==========================================
+
 const MAX_PARALLEL = 2;
-
-const BASE_DELAY_MS = 14000;
-const EXTENDED_DELAY_MS = 28000;
-
-const SLOT_START_STAGGER_MS = 37000;
 
 const POOL_WORKERS = WORKERS
     .slice(0, MAX_PARALLEL)
@@ -366,162 +450,105 @@ const EMERGENCY_WORKER = WORKERS.find(
     w => w.name === 'WORKER-3' && w.apiKey
 );
 
-
-async function runWorkerPool(workers, topics, emergencyWorker) {
+async function runWorkerPool(workers, topics, emergencyWorker, signal) {
+    if (workers.length === 0) {
+        return [];
+    }
 
     const queue = topics.map((topic, index) => ({
         topic,
         index,
         attempts: 0,
-        failedBy: null,
-        notBefore: 0
+        failedBy: null
     }));
 
     const results = new Array(topics.length).fill(null);
-
-    const lastJobStartTime = {};
-
     const MAX_REASSIGN_ATTEMPTS = 1;
-
-    
-
     let activeJobs = 0;
-    let runningWorkers = workers.filter(w => w.apiKey).length;
 
-    async function runSlot(worker, slotNo) {
-
-        if (slotNo > 0 && SLOT_START_STAGGER_MS > 0) {
-            await sleep(SLOT_START_STAGGER_MS);
-        }
-
+    async function runSlot(worker) {
         console.log(`[${worker.name}] 슬롯 시작`);
 
         let done = 0;
 
         try {
-            while (true) {
-
-                const now = Date.now();
-
-                const jobIndex = queue.findIndex(job =>
-                    job.notBefore <= now &&
-                    (
-                        job.failedBy !== worker.name
-                    )
+            while (!signal?.aborted) {
+                const jobIndex = queue.findIndex(
+                    job => job.failedBy !== worker.name
                 );
 
                 if (jobIndex === -1) {
-
                     if (queue.length === 0 && activeJobs === 0) {
                         break;
                     }
 
-                    await sleep(530);
+                    try {
+                        await sleep(530, signal);
+                    } catch (err) {
+                        if (isAbortError(err)) break;
+                        throw err;
+                    }
                     continue;
                 }
 
                 const [job] = queue.splice(jobIndex, 1);
-
                 activeJobs++;
-                lastJobStartTime[worker.name] = Date.now();
 
                 let result = null;
-
                 try {
                     result = await generateSingleQuiz(
                         job.topic,
                         worker,
                         null,
-                        job.index === topics.length - 1
+                        signal
                     );
                 } finally {
                     activeJobs--;
                 }
 
+                if (signal?.aborted) {
+                    break;
+                }
+
                 if (result) {
                     results[job.index] = result;
                     done++;
-
                 } else if (
                     job.index === topics.length - 1 &&
                     job.attempts < MAX_REASSIGN_ATTEMPTS &&
                     emergencyWorker?.apiKey
                 ) {
                     console.warn(
-                        `[${worker.name}] 마지막 문제 503 -> 5.2초 후 WORKER-3 단독 재생성`
+                        `[${worker.name}] 마지막 문제 실패 -> WORKER-3 단독 재생성`
                     );
                     job.attempts++;
                     job.failedBy = worker.name;
-                    await sleep(5200);
 
-                    let emergencyResult = null
-                    emergencyResult = await generateSingleQuiz(
+                    const emergencyResult = await generateSingleQuiz(
                         job.topic,
                         emergencyWorker,
                         null,
-                        true
+                        signal
                     );
 
-                        results[job.index] = emergencyResult;       
-
+                    if (emergencyResult) {
+                        results[job.index] = emergencyResult;
+                        done++;
+                    } else {
+                        console.error('[WORKER-3] 마지막 문제 비상 생성 실패');
+                    }
                 } else {
-                    if (worker.name == 'WORKER-3' && (!emergencyResult)) console.error('[WORKER-3] 마지막 문제 비상 생성 실패');
-
                     console.error(
                         `[${worker.name}] ${job.topic} 최종 실패`
                     );
                 }
-
-                // 다음 작업 전 대기
-                const hasRemainingForSelf = queue.some(
-                    job => job.failedBy !== worker.name
-                );
-
-                if (hasRemainingForSelf) {
-
-                    const waitStart = Date.now();
-                    let targetDelay = BASE_DELAY_MS;
-                    console.log(
-                    `[${worker.name}] 기본 ${BASE_DELAY_MS / 1000}초 대기 시작 (남은 ${queue.length}개)`
-                );
-
-                    while (Date.now() - waitStart < targetDelay) {
-
-                        const otherStarted = Object.entries(
-                            lastJobStartTime
-                        ).some(([name, time]) =>
-                            name !== worker.name &&
-                            time >= waitStart
-                        );
-
-                        if (
-                            otherStarted &&
-                            targetDelay === BASE_DELAY_MS
-                        ) {
-                            targetDelay = EXTENDED_DELAY_MS;
-
-                            console.log(
-                                `[${worker.name}] 타 워커 작업 감지 -> 대기시간 연장`
-                            );
-                        }
-
-                        await sleep(500);
-                    }
-                }
             }
-
         } finally {
-            runningWorkers--;
-
-            console.log(
-                `[${worker.name}] 슬롯 종료: ${done}개 성공`
-            );
+            console.log(`[${worker.name}] 슬롯 종료: ${done}개 성공`);
         }
     }
 
-    await Promise.all(
-        workers.map((worker, index) => runSlot(worker, index))
-    );
+    await Promise.all(workers.map(worker => runSlot(worker)));
 
     return results.filter(Boolean);
 }
@@ -546,8 +573,6 @@ const ALL_TOPICS = [
     "심리학"
 ];
 
-let MASTER_QUIZ_DATA = [];
-
 // ==========================================
 // 8. Express 설정
 // ==========================================
@@ -564,7 +589,6 @@ app.use(cors({
     ]
 }));
 
-
 app.use(express.json());
 
 // ==========================================
@@ -572,36 +596,39 @@ app.use(express.json());
 // ==========================================
 
 app.post('/api/quiz', async (req, res) => {
+    const abortController = new AbortController();
+    const onResponseClose = () => {
+        if (!res.writableEnded) {
+            abortController.abort();
+        }
+    };
+    res.on('close', onResponseClose);
 
     try {
         const shuffledTopics = [...ALL_TOPICS]
             .sort(() => Math.random() - 0.5)
             .slice(0, 5);
 
-        const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-
-        MASTER_QUIZ_DATA = [];
-
         console.log('\n================================');
-        console.log(`[워커 풀 시작] 최대 ${MAX_PARALLEL}개 병렬 / 완료 후 ${BASE_DELAY_MS / 1000}초 지연`);
+        console.log(`[워커 풀 시작] Google 직렬 게이트 / 완료 후 최소 ${GOOGLE_MIN_GAP_MS / 1000}초 간격`);
         console.log('================================');
-        await sleep(6000);
 
-        console.log('6초 지연되었고 워크ㅓ 가동 ㅅㅂ');
-
-        // 5개 주제를 공유 큐에 넣고, 2개 슬롯이 징검다리식으로 처리
-        // (결과는 주제 순서대로 반환, 실패한 문제는 제외)
-        MASTER_QUIZ_DATA = await runWorkerPool(
+        // 5개 주제를 공유 큐에 넣고, 전역 직렬 게이트로 처리
+        // (동시 요청 간 덮어쓰기를 막기 위해 전역 변수 대신 지역 변수 사용)
+        const quizData = await runWorkerPool(
             POOL_WORKERS,
             shuffledTopics,
-            EMERGENCY_WORKER
+            EMERGENCY_WORKER,
+            abortController.signal
         );
 
-        console.log(
-            `[최종 결과] ${MASTER_QUIZ_DATA.length}/5개 생성 성공`
-        );
+        if (abortController.signal.aborted || res.writableEnded) {
+            return;
+        }
 
-        if (MASTER_QUIZ_DATA.length === 0) {
+        console.log(`[최종 결과] ${quizData.length}/5개 생성 성공`);
+
+        if (quizData.length === 0) {
             return res.status(503).json({
                 errorCode: "DATA_UNAVAILABLE"
             });
@@ -611,8 +638,7 @@ app.post('/api/quiz', async (req, res) => {
         // 정답 암호화
         // ----------------------------------
 
-        const sanitized = MASTER_QUIZ_DATA.map((q, idx) => {
-
+        const sanitized = quizData.map((q, idx) => {
             const { correctAnswerIndex, ...rest } = q;
 
             return {
@@ -630,15 +656,17 @@ app.post('/api/quiz', async (req, res) => {
         return res.status(200).json(sanitized);
 
     } catch (err) {
+        if (abortController.signal.aborted || res.writableEnded) {
+            return;
+        }
 
-        console.error(
-            '[QUIZ API ERROR]',
-            err.message
-        );
+        console.error('[QUIZ API ERROR]', err.message);
 
         return res.status(500).json({
             errorCode: "INTERNAL_SERVER_ERROR"
         });
+    } finally {
+        res.removeListener('close', onResponseClose);
     }
 });
 
@@ -647,7 +675,6 @@ app.post('/api/quiz', async (req, res) => {
 // ==========================================
 
 app.get('/api/answer-key', async (req, res) => {
-
     const tokenInput =
         req.query.tokens ||
         req.query.token ||
@@ -666,8 +693,7 @@ app.get('/api/answer-key', async (req, res) => {
                     decrypt(t.trim())
                 );
 
-                answerKey[decoded.id] =
-                    decoded.correctAnswerIndex;
+                answerKey[decoded.id] = decoded.correctAnswerIndex;
             }
 
             return res.status(200).json(answerKey);
@@ -689,8 +715,6 @@ app.get('/api/answer-key', async (req, res) => {
 // ==========================================
 
 app.post('/api/reset-quiz', (req, res) => {
-    MASTER_QUIZ_DATA = [];
-
     res.json({
         success: true
     });
