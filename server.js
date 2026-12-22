@@ -182,10 +182,6 @@ async function postWithRetry(
         } catch (err) {
             const status = err.response?.status;
 
-            if (isLastProblem && status === 503) {
-                console.warn(`[${worker.name}] 마지막 문제 503 발생: 즉시 다른 워커로 이관`);
-                throw err;
-            }
 
             console.error('[GEMINI API DEBUG]', {
                 timestamp: new Date().toISOString(),
@@ -210,7 +206,7 @@ async function postWithRetry(
             });
 
             if ((status === 429 || status >= 500) && attempt < maxRetries) {
-                let delay = 8000 * Math.pow(2, attempt) + Math.random() * 780;
+                let delay = 7500 * Math.pow(2, attempt) + Math.random() * 780;
 
                 if (status === 503) {
                     worker503Times[worker.name] = Date.now();
@@ -469,7 +465,7 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                         results[job.index] = emergencyResult;       
 
                 } else {
-                    if (worker.name == 'WORKER-3' && (!emergencyResult)) console.error('[WORKER-3] 마지막 문제 비상 생성 실패');
+                    if (isActualLastProblem && (!emergencyResult)) console.error('[WORKER-3] 마지막 문제 비상 생성 실패');
 
                     console.error(
                         `[${worker.name}] ${job.topic} 최종 실패`
