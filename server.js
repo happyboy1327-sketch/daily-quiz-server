@@ -510,7 +510,7 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
 
                         if (
                             otherStarted &&
-                            targetDelay === BASE_DELAY_MS
+                            targetDelay <= BASE_DELAY_MS
                         ) {
                             targetDelay = EXTENDED_DELAY_MS;
 
