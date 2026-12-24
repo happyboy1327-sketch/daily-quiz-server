@@ -150,7 +150,7 @@ function extractJsonFromText(rawText) {
 
 const geminiClient = axios.create({
     headers: { 'Content-Type': 'application/json' },
-    timeout: 98800
+    timeout: 105000
 });
 
 // ==========================================
@@ -174,7 +174,7 @@ function timetro() {
         }).format(new Date())
     );
 
-    return (kstHour >= 16 && kstHour < 22) ? 7500 : 6800;
+    return (kstHour >= 16 && kstHour < 22) ? 7500 : 6900;
 }
 
 
@@ -234,8 +234,8 @@ async function postWithRetry(
                         Math.abs(worker503Times[worker.name] - otherTime) <= 7000;
 
                     if (simultaneous503 && worker.name === 'WORKER-2') {
-                        delay += 4600;
-                        console.warn('[WORKER-2] 동시 503 감지: 추가 4.6초 지연');
+                        delay += 4000;
+                        console.warn('[WORKER-2] 동시 503 감지: 추가 4초 지연');
                     }
                 }
 
@@ -367,8 +367,8 @@ if (!parsed) {
 
 const MAX_PARALLEL = 2;
 
-const BASE_DELAY_MS = 14000;
-const EXTENDED_DELAY_MS = 28000;
+const BASE_DELAY_MS = 17000;
+const EXTENDED_DELAY_MS = 29000;
 
 const SLOT_START_STAGGER_MS = 37500;
 
