@@ -219,6 +219,11 @@ async function postWithRetry(
                 payloadBytes: Buffer.byteLength(JSON.stringify(payload), 'utf8')
             });
 
+            // 맨 마지막까지 처리 중인 문제는 503 한 번이면 재시도 없이 WORKER-3으로
+            if (status === 503 && typeof isLastProblem === 'function' && isLastProblem() && worker.name !== 'WORKER-3') {
+                throw err;
+            }
+
             if ((status === 429 || status >= 500) && attempt < maxRetries) {
                 let delay = timetro() * Math.pow(2, attempt) + Math.random() * 780;
 
@@ -255,7 +260,7 @@ async function postWithRetry(
 async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = false) {
     if (!worker.apiKey) {
         console.error(`[${worker.name}] API 키 미설정`);
-        onFailure?.(new Error('API 키 미설정'));
+        onFailure?.(err);
         return null;
     }
 
@@ -277,14 +282,13 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
 
     try {
         const payload = createQuizPayload(topic);
-        //ㅅㅂ 정신 안 차려??
 
         const response = await postWithRetry(
             API_URL,
             payload,
             worker.apiKey,
             worker,
-            worker.name === 'WORKER-3' ? 0 : 2,
+            2,
             isLastProblem
         );
 
@@ -441,53 +445,52 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                 lastJobStartTime[worker.name] = Date.now();
 
                 let result = null;
+                let emergencyResult = null;
 
                 try {
                     result = await generateSingleQuiz(
                         job.topic,
                         worker,
                         null,
-                        job.index === topics.length - 1
+                        () => queue.length === 0 && activeJobs === 1 // 503 시점에 판단
                     );
                 } finally {
                     activeJobs--;
                 }
                 const isActualLastProblem = queue.length === 0 && activeJobs === 0
 
-                let emergencyResult = null;
+                if (result) {
+                    results[job.index] = result;
+                    done++;
 
-if (result) {
-    results[job.index] = result;
-    done++;
+                } else if (
+                    isActualLastProblem &&
+                    job.attempts < MAX_REASSIGN_ATTEMPTS &&
+                    emergencyWorker?.apiKey
+                ) {
+                    console.warn(
+                        `[${worker.name}] 마지막 문제 503 -> 5.2초 후 WORKER-3 단독 재생성`
+                    );
+                    job.attempts++;
+                    job.failedBy = worker.name;
+                    await sleep(5200);
 
-} else if (
-    isActualLastProblem &&
-    job.attempts < MAX_REASSIGN_ATTEMPTS &&
-    emergencyWorker?.apiKey
-) {
-    console.warn(
-        `[${worker.name}] 마지막 문제 실패 -> 5.2초 후 WORKER-3 단독 재생성`
-    );
-    job.attempts++;
-    job.failedBy = worker.name;
-    await sleep(5200);
+                    emergencyResult = await generateSingleQuiz(
+                        job.topic,
+                        emergencyWorker,
+                        null,
+                        true
+                    );
 
-    emergencyResult = await generateSingleQuiz(
-        job.topic,
-        emergencyWorker,
-        null,
-        true
-    );
-    results[job.index] = emergencyResult;
+                    results[job.index] = emergencyResult;
+                    if (!emergencyResult) console.error('[WORKER-3] 마지막 문제 비상 생성 실패');
 
-    // 비상 생성도 실패했을 때만
-    if (!emergencyResult) {
-        console.error('[WORKER-3] 마지막 문제 비상 생성 실패');
-    }
+                } else {
+                    console.error(
+                        `[${worker.name}] ${job.topic} 최종 실패`
+                    );
+                }
 
-} else {
-    console.error(`[${worker.name}] ${job.topic} 최종 실패`);
-}
                 // 다음 작업 전 대기
                 const hasRemainingForSelf = queue.some(
                     job => job.failedBy !== worker.name
