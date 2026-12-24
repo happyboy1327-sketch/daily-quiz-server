@@ -283,7 +283,7 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
             payload,
             worker.apiKey,
             worker,
-            2,
+            worker.name === 'WORKER-3' ? 0 : 2,,
             isLastProblem
         );
 
