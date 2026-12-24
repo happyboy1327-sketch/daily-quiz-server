@@ -453,39 +453,40 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                 }
                 const isActualLastProblem = queue.length === 0 && activeJobs === 0
 
-                if (result) {
-                    results[job.index] = result;
-                    done++;
+                let emergencyResult = null;
 
-                } else if (
-                    isActualLastProblem &&
-                    job.attempts < MAX_REASSIGN_ATTEMPTS &&
-                    emergencyWorker?.apiKey
-                ) {
-                    console.warn(
-                        `[${worker.name}] 마지막 문제 503 -> 5.2초 후 WORKER-3 단독 재생성`
-                    );
-                    job.attempts++;
-                    job.failedBy = worker.name;
-                    await sleep(5200);
+if (result) {
+    results[job.index] = result;
+    done++;
 
-                    const emergencyResult = await generateSingleQuiz(
-                        job.topic,
-                        emergencyWorker,
-                        null,
-                        true
-                    );
+} else if (
+    isActualLastProblem &&
+    job.attempts < MAX_REASSIGN_ATTEMPTS &&
+    emergencyWorker?.apiKey
+) {
+    console.warn(
+        `[${worker.name}] 마지막 문제 실패 -> 5.2초 후 WORKER-3 단독 재생성`
+    );
+    job.attempts++;
+    job.failedBy = worker.name;
+    await sleep(5200);
 
-                        results[job.index] = emergencyResult;       
+    emergencyResult = await generateSingleQuiz(
+        job.topic,
+        emergencyWorker,
+        null,
+        true
+    );
+    results[job.index] = emergencyResult;
 
-                } else {
-                    if (isActualLastProblem && (!emergencyResult)) console.error('[WORKER-3] 마지막 문제 비상 생성 실패');
+    // 비상 생성도 실패했을 때만
+    if (!emergencyResult) {
+        console.error('[WORKER-3] 마지막 문제 비상 생성 실패');
+    }
 
-                    console.error(
-                        `[${worker.name}] ${job.topic} 최종 실패`
-                    );
-                }
-
+} else {
+    console.error(`[${worker.name}] ${job.topic} 최종 실패`);
+}
                 // 다음 작업 전 대기
                 const hasRemainingForSelf = queue.some(
                     job => job.failedBy !== worker.name
