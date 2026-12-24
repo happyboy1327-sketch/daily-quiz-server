@@ -255,7 +255,7 @@ async function postWithRetry(
 async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = false) {
     if (!worker.apiKey) {
         console.error(`[${worker.name}] API 키 미설정`);
-        onFailure?.(err);
+        onFailure?.(new Error('API 키 미설정'));
         return null;
     }
 
