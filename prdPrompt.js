@@ -1,13 +1,15 @@
 // prdPrompt.js
 
 function createQuizPayload(topic) {
+  const cho = 'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅊㅋㅌㅍㅎ'[Math.floor(Math.random() * 14)];
   const systemPrompt = `출력은 JSON 객체 하나만 허용한다. 사고 과정, 초안, 설명, 코드펜스는 출력하지 않는다.`;
   const promptText = `
 [ROLE]
 너는 상식 퀴즈 생성 전문가이다.
 
 [TASK]
-반드시 google_search 도구를 사용하여 ${topic}에 대한 중급 난도 상식 퀴즈를 **오로지 JSON 형식(JSON SCHEMA)으로만** 생성하라. 
+반드시 google_search 도구를 사용하여 ${topic}에 대한 중급 난도 상식 퀴즈를 **오로지 JSON 형식(JSON SCHEMA)으로만** 생성하라.
+가능하면 초성 '${cho}'로 시작하는 소재를 골라 출제하라. 오류 낼것 같으면 무시.
 
 [ABSOLUTE RULE]
 1. ***학술적이며 지엽적인 용어는 금지.***
