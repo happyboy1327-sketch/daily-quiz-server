@@ -150,7 +150,7 @@ function extractJsonFromText(rawText) {
 
 const geminiClient = axios.create({
     headers: { 'Content-Type': 'application/json' },
-    timeout: 105000
+    timeout: 85000
 });
 
 // ==========================================
@@ -189,7 +189,7 @@ async function postWithRetry(
 ) {
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
             try {
-            if(worker.name === 'WORKER-1') await sleep(2500 + Math.random() * 860);
+            if(worker.name === 'WORKER-1') await sleep(2000 + Math.random() * 860);
             return await geminiClient.post(url, payload, {
                 headers: { 'x-goog-api-key': apiKey }
             });
@@ -372,8 +372,8 @@ if (!parsed) {
 
 const MAX_PARALLEL = 2;
 
-const BASE_DELAY_MS = 17000;
-const EXTENDED_DELAY_MS = 29000;
+const BASE_DELAY_MS = 20000;
+const EXTENDED_DELAY_MS = 30000;
 
 const SLOT_START_STAGGER_MS = 37500;
 
@@ -435,7 +435,7 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                         break;
                     }
 
-                    await sleep(530);
+                    await sleep(900);
                     continue;
                 }
 
