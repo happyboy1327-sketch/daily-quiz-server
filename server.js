@@ -277,13 +277,14 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
 
     try {
         const payload = createQuizPayload(topic);
+        //ㅅㅂ 정신 안 차려??
 
         const response = await postWithRetry(
             API_URL,
             payload,
             worker.apiKey,
             worker,
-            worker.name === 'WORKER-3' ? 0 : 2,,
+            worker.name === 'WORKER-3' ? 0 : 2,
             isLastProblem
         );
 
