@@ -150,7 +150,7 @@ function extractJsonFromText(rawText) {
 
 const geminiClient = axios.create({
     headers: { 'Content-Type': 'application/json' },
-    timeout: 94000
+    timeout: 93500
 });
 
 // ==========================================
@@ -224,7 +224,7 @@ async function postWithRetry(
                 throw err;
             }
 
-            if ((status === 429 || status >= 500) && attempt < maxRetries) {
+            if ((status === 429 || status >= 500) && attempt < maxRetries && worker.name !== 'WORKER-3') {
                 let delay = timetro() * Math.pow(2, attempt) + Math.random() * 780;
 
                 if (status === 503) {
