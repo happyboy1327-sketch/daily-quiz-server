@@ -46,6 +46,9 @@ function createQuizPayload(topic) {
     // ✅ 에러 메시지에 따라 google_search로 수정함
     tools: [{ google_search: {} }], 
     generationConfig: { 
+      thinkingConfig: {
+        "thinkingLevel": "HIGH"
+      },
       temperature: 0.3 
     }
   };
