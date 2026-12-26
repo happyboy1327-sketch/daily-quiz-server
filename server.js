@@ -150,7 +150,7 @@ function extractJsonFromText(rawText) {
 
 const geminiClient = axios.create({
     headers: { 'Content-Type': 'application/json' },
-    timeout: 103500
+    timeout: 100000
 });
 
 // ==========================================
@@ -174,7 +174,7 @@ function timetro() {
         }).format(new Date())
     );
 
-    return (kstHour >= 16 && kstHour < 22) ? 7500 : 5900;
+    return (kstHour >= 16 && kstHour < 22) ? 7500 : 6600;
 }
 
 
@@ -189,13 +189,11 @@ async function postWithRetry(
 ) {
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
             try {
-            if(worker.name === 'WORKER-1') await sleep(2000 + Math.random() * 860);
             return await geminiClient.post(url, payload, {
                 headers: { 'x-goog-api-key': apiKey }
             });
         } catch (err) {
             const status = err.response?.status;
-
 
             console.error('[GEMINI API DEBUG]', {
                 timestamp: new Date().toISOString(),
@@ -372,10 +370,10 @@ if (!parsed) {
 
 const MAX_PARALLEL = 2;
 
-const BASE_DELAY_MS = 20000;
-const EXTENDED_DELAY_MS = 32000;
+const BASE_DELAY_MS = 11000;
+const EXTENDED_DELAY_MS = 23000;
 
-const SLOT_START_STAGGER_MS = 40900;
+const SLOT_START_STAGGER_MS = 33000;
 
 const POOL_WORKERS = WORKERS
     .slice(0, MAX_PARALLEL)
