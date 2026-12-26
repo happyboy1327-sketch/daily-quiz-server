@@ -13,7 +13,7 @@ function createQuizPayload(topic) {
 
 [ABSOLUTE RULE]
 1. ***과도하게 학술적이며 지엽적인 용어는 금지.***
-2. 각 주제에서 흔히 출제되는 소재를 피하고, **핵심 개념을 새로 선정하여** 이를 중심으로 독창적인 문제를 구성할 것. 문제 구성은 내부적으로 간결하게 처리하라.
+2. 각 주제에서 흔히 출제되는 소재를 피하고, **핵심 개념을 새로 선정하여** 이를 중심으로 논리적이고 독창적인 문제를 구성할 것. 문제 구성은 내부적으로 간결하게 처리하라.
 3. 공신력 높은 문헌 및 정보와 정확한 사실 및 용어를 확인할 것. 한글 맞춤법의 경우, **국립국어원**을 기준으로 다양한 영역(띄어쓰기 등)에서 낼 것.
 국립국어원 주소는 https://korean.go.kr/kornorms/m/m_regltn.do?#a 이다.
 4. 무관하고 불필요한 내용 및 인삿말, 불렛 없이 **오직 순수한 JSON 객체 하나만 출력하라.**
@@ -46,9 +46,6 @@ function createQuizPayload(topic) {
     // ✅ 에러 메시지에 따라 google_search로 수정함
     tools: [{ google_search: {} }], 
     generationConfig: { 
-      thinkingConfig: {
-        "thinkingLevel": "HIGH"
-      },
       temperature: 0.3 
     }
   };
