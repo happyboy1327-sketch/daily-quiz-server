@@ -713,6 +713,26 @@ app.post('/api/reset-quiz', (req, res) => {
     });
 });
 
+// 2. Express 전역 에러 핸들러 (항상 JSON 반환)
+app.use((err, req, res, next) => {
+    console.error('[EXPRESS ERROR]', err);
+
+    if (res.headersSent) {
+        return next(err);
+    }
+
+    if (err?.type === 'entity.parse.failed') {
+        return res.status(400).json({
+            errorCode: 'INVALID_JSON_BODY'
+        });
+    }
+
+    res.status(err?.status || 500).json({
+        errorCode: 'INTERNAL_SERVER_ERROR'
+    });
+});
+
+//prdPrompt.js의 createQuizPayload 구조를 보여주시면, 기존 설정을 덮어쓰지 않도록 정확히 합치는 코드로 맞춰드릴 수 있습니다.
 // ==========================================
 // 12. 정적 파일
 // ==========================================
