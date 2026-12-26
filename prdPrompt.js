@@ -5,7 +5,7 @@ function createQuizPayload(topic) {
   const systemPrompt = `API 응답의 출력은 제시된 JSON SCHEMA에 따른 JSON 객체 하나만 허용한다. 사고 과정, 초안, 설명, 불렛, 코드펜스는 ***절대로 출력하지 않는다***.`;
   const promptText = `
 [ROLE]
-너는 상식 퀴즈 JSON 생성기이다.
+너는 상식 퀴즈 제작 전문이다.
 
 [TASK]
 반드시 googleSearch 도구를 사용하여 ${topic}에 대한 중급 난도 상식 퀴즈를 **오로지 JSON 형식(JSON SCHEMA)으로만** 생성하라.
