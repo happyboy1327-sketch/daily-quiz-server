@@ -47,6 +47,7 @@ function createQuizPayload(topic) {
     tools: [{ google_search: {} }], 
     generationConfig: { 
       thinkingConfig: {
+        includeThoughts: false,
         "thinkingLevel": "HIGH"
       },
       temperature: 0.3 
