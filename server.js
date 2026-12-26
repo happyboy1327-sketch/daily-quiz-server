@@ -371,9 +371,9 @@ if (!parsed) {
 const MAX_PARALLEL = 2;
 
 const BASE_DELAY_MS = 15000;
-const EXTENDED_DELAY_MS = 35000;
+const EXTENDED_DELAY_MS = 25000;
 
-const SLOT_START_STAGGER_MS = 35000;
+const SLOT_START_STAGGER_MS = 25000;
 
 const POOL_WORKERS = WORKERS
     .slice(0, MAX_PARALLEL)
@@ -467,11 +467,11 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                     emergencyWorker?.apiKey
                 ) {
                     console.warn(
-                        `[${worker.name}] 마지막 문제 503 -> 5.2초 후 WORKER-3 단독 재생성`
+                        `[${worker.name}] 마지막 문제 503 -> 3.2초 후 WORKER-3 단독 재생성`
                     );
                     job.attempts++;
                     job.failedBy = worker.name;
-                    await sleep(5200);
+                    await sleep(3200);
 
                     emergencyResult = await generateSingleQuiz(
                         job.topic,
