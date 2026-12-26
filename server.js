@@ -150,7 +150,7 @@ function extractJsonFromText(rawText) {
 
 const geminiClient = axios.create({
     headers: { 'Content-Type': 'application/json' },
-    timeout: 93500
+    timeout: 103500
 });
 
 // ==========================================
@@ -174,7 +174,7 @@ function timetro() {
         }).format(new Date())
     );
 
-    return (kstHour >= 16 && kstHour < 22) ? 7500 : 6900;
+    return (kstHour >= 16 && kstHour < 22) ? 7500 : 5900;
 }
 
 
@@ -229,7 +229,7 @@ async function postWithRetry(
 
                 if (status === 503) {
                     worker503Times[worker.name] = Date.now();
-                    await sleep(2100);
+                    await sleep(2500);
 
                     const otherWorker =
                         worker.name === 'WORKER-1' ? 'WORKER-2' : 'WORKER-1';
@@ -239,8 +239,8 @@ async function postWithRetry(
                         Math.abs(worker503Times[worker.name] - otherTime) <= 7000;
 
                     if (simultaneous503 && worker.name === 'WORKER-2') {
-                        delay += 4000;
-                        console.warn('[WORKER-2] 동시 503 감지: 추가 4초 지연');
+                        delay += 3000;
+                        console.warn('[WORKER-2] 동시 503 감지: 추가 3초 지연');
                     }
                 }
 
@@ -271,7 +271,7 @@ async function generateSingleQuiz(topic, worker, onFailure, isLastProblem = fals
 
     // WORKER-2만 프록시를 사용하고, 나머지 워커는 기존 Google API를 직접 호출
     const API_BASE_URL =
-        worker.name === 'WORKER-1'
+        worker.name === 'WORKER-2'
             ? GEMINI_BASE_URL
             : GEMINI_PROXY_BASE_URL;
 
@@ -373,9 +373,9 @@ if (!parsed) {
 const MAX_PARALLEL = 2;
 
 const BASE_DELAY_MS = 20000;
-const EXTENDED_DELAY_MS = 30000;
+const EXTENDED_DELAY_MS = 32000;
 
-const SLOT_START_STAGGER_MS = 37900;
+const SLOT_START_STAGGER_MS = 40900;
 
 const POOL_WORKERS = WORKERS
     .slice(0, MAX_PARALLEL)
