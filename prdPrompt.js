@@ -8,7 +8,7 @@ function createQuizPayload(topic) {
 너는 상식 퀴즈 JSON 생성기이다.
 
 [TASK]
-반드시 google_search 도구를 사용하여 ${topic}에 대한 중급 난도 상식 퀴즈를 **오로지 JSON 형식(JSON SCHEMA)으로만** 생성하라.
+반드시 googleSearch 도구를 사용하여 ${topic}에 대한 중급 난도 상식 퀴즈를 **오로지 JSON 형식(JSON SCHEMA)으로만** 생성하라.
 초성 '${cho}'로 시작하는 소재를 골라 출제하라. 오류 낼것 같으면 무시.
 
 [ABSOLUTE RULE]
@@ -43,8 +43,7 @@ function createQuizPayload(topic) {
     role: 'user',
     parts: [{ text: promptText }]
   }],
-    // ✅ 에러 메시지에 따라 google_search로 수정함
-    "tools": [{"googleSearch": {}}], 
+    tools: [{ googleSearch: {}}], 
     generationConfig: { 
       thinkingConfig: {
         includeThoughts: false,
