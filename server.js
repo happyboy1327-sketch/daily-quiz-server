@@ -370,8 +370,8 @@ if (!parsed) {
 
 const MAX_PARALLEL = 2;
 
-const BASE_DELAY_MS = 15000;
-const EXTENDED_DELAY_MS = 25000;
+const BASE_DELAY_MS = 15500;
+const EXTENDED_DELAY_MS = 20600;
 
 const SLOT_START_STAGGER_MS = 25000;
 
