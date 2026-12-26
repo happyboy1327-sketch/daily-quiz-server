@@ -150,7 +150,7 @@ function extractJsonFromText(rawText) {
 
 const geminiClient = axios.create({
     headers: { 'Content-Type': 'application/json' },
-    timeout: 100000
+    timeout: 110000
 });
 
 // ==========================================
@@ -174,7 +174,7 @@ function timetro() {
         }).format(new Date())
     );
 
-    return (kstHour >= 16 && kstHour < 22) ? 7500 : 6600;
+    return (kstHour >= 16 && kstHour < 22) ? 7500 : 7000;
 }
 
 
@@ -370,10 +370,10 @@ if (!parsed) {
 
 const MAX_PARALLEL = 2;
 
-const BASE_DELAY_MS = 13000;
-const EXTENDED_DELAY_MS = 30000;
+const BASE_DELAY_MS = 15000;
+const EXTENDED_DELAY_MS = 35000;
 
-const SLOT_START_STAGGER_MS = 22000;
+const SLOT_START_STAGGER_MS = 35000;
 
 const POOL_WORKERS = WORKERS
     .slice(0, MAX_PARALLEL)
@@ -433,7 +433,7 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                         break;
                     }
 
-                    await sleep(900);
+                    await sleep(600);
                     continue;
                 }
 
@@ -602,9 +602,9 @@ app.post('/api/quiz', async (req, res) => {
         console.log('\n================================');
         console.log(`[워커 풀 시작] 최대 ${MAX_PARALLEL}개 병렬 / 완료 후 ${BASE_DELAY_MS / 1000}초 지연`);
         console.log('================================');
-        await sleep(6000);
+        await sleep(3000);
 
-        console.log('6초 지연되었고 워크ㅓ 가동 ㅅㅂ');
+        console.log('3초 지연되었고 워크ㅓ 가동 ㅅㅂ');
 
         // 5개 주제를 공유 큐에 넣고, 2개 슬롯이 징검다리식으로 처리
         // (결과는 주제 순서대로 반환, 실패한 문제는 제외)
