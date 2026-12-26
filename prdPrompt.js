@@ -44,7 +44,7 @@ function createQuizPayload(topic) {
     parts: [{ text: promptText }]
   }],
     // ✅ 에러 메시지에 따라 google_search로 수정함
-    tools: [{ google_search: {} }], 
+    "tools": [{"googleSearch": {}}], 
     generationConfig: { 
       thinkingConfig: {
         includeThoughts: false,
