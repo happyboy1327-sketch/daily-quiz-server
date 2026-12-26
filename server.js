@@ -174,7 +174,7 @@ function timetro() {
         }).format(new Date())
     );
 
-    return (kstHour >= 16 && kstHour < 22) ? 7500 : 7000;
+    return (kstHour >= 16 && kstHour < 22) ? 8200 : 7000;
 }
 
 
@@ -371,9 +371,9 @@ if (!parsed) {
 const MAX_PARALLEL = 2;
 
 const BASE_DELAY_MS = 15500;
-const EXTENDED_DELAY_MS = 20600;
+const EXTENDED_DELAY_MS = 22600;
 
-const SLOT_START_STAGGER_MS = 25000;
+const SLOT_START_STAGGER_MS = 36000;
 
 const POOL_WORKERS = WORKERS
     .slice(0, MAX_PARALLEL)
