@@ -49,7 +49,6 @@ function createQuizPayload(topic) {
       thinkingConfig: {
         "thinkingLevel": "HIGH"
       },
-      responseMimeType: "application/json",
       temperature: 0.3 
     }
   };
