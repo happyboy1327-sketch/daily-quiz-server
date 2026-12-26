@@ -43,7 +43,7 @@ function createQuizPayload(topic) {
     role: 'user',
     parts: [{ text: promptText }]
   }],
-    tools: [{ googleSearch: {}}], 
+    tools: [{ googleSearch: {} }], 
     generationConfig: { 
       thinkingConfig: {
         includeThoughts: false,
