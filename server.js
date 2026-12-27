@@ -13,7 +13,7 @@ const GAS_WEB_APP_URL =
     process.env.GAS_WEB_APP_URL ||
     'https://script.google.com/macros/s/AKfycby3m1KHhx7s18lLEPziB0GS9B-Eo-2nsob4BOtj7hDP3i9_VOe57XjghjA1MslyPh2CQg/exec';
 
-const GAS_TIMEOUT_MS = 110000;
+const GAS_TIMEOUT_MS = 120000;
 const MAX_PARALLEL = 2;
 
 // ==========================================
