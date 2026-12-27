@@ -189,6 +189,14 @@ async function generateQuizByTopic(topic) {
             result = Array.isArray(result.data) ? result.data[0] : result.data;
         }
 
+        // GAS 응답의 { topic, quizzes: [...] } 구조 처리
+if (Array.isArray(result?.quizzes)) {
+    if (result.quizzes.length === 0) {
+        throw new Error(`GAS 응답의 quizzes 배열이 비어 있습니다: ${topic}`);
+    }
+    result = result.quizzes[0];
+}
+
         if (!result || typeof result !== 'object') {
             throw new Error('GAS 응답 데이터가 비어 있습니다.');
         }
