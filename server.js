@@ -13,7 +13,7 @@ const GAS_WEB_APP_URL =
     process.env.GAS_WEB_APP_URL ||
     'https://script.google.com/macros/s/AKfycby3m1KHhx7s18lLEPziB0GS9B-Eo-2nsob4BOtj7hDP3i9_VOe57XjghjA1MslyPh2CQg/exec';
 
-const GAS_TIMEOUT_MS = 120000;
+const GAS_TIMEOUT_MS = 125000;
 const MAX_PARALLEL = 2;
 
 // ==========================================
@@ -254,6 +254,7 @@ async function generateQuizPool(topics) {
 
     const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
+    // 5. 동시 실행 제한 + Vercel 측 재시도(최대 2회 시도) 처리
     async function worker(workerNo) {
         while (true) {
             const currentIndex = nextIndex++;
@@ -263,18 +264,27 @@ async function generateQuizPool(topics) {
             }
 
             const topic = topics[currentIndex];
+            const maxAttempts = 2; // 최초 1회 + 실패 시 재시도 1회
 
-            try {
-                console.log(`[GAS 작업자-${workerNo}] ${topic} 생성 시작`);
+            for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+                try {
+                    console.log(`[GAS 작업자-${workerNo}] ${topic} 생성 시작 (${attempt}/${maxAttempts})`);
 
-                const quiz = await generateQuizByTopic(topic);
-                results[currentIndex] = quiz;
+                    const quiz = await generateQuizByTopic(topic);
+                    results[currentIndex] = quiz;
 
-                console.log(`[GAS 작업자-${workerNo}] ${topic} 생성 성공`);
-            } catch (err) {
-                console.error(`[GAS 작업자-${workerNo}] ${topic} 생성 실패`, {
-                    message: err.message
-                });
+                    console.log(`[GAS 작업자-${workerNo}] ${topic} 생성 성공 (${attempt}/${maxAttempts})`);
+                    break; // 성공하면 재시도 루프 탈출
+                } catch (err) {
+                    console.error(`[GAS 작업자-${workerNo}] ${topic} 생성 실패 (${attempt}/${maxAttempts})`, {
+                        message: err.message
+                    });
+
+                    if (attempt < maxAttempts) {
+                        console.log(`[GAS 작업자-${workerNo}] ${topic} 5초 후 재시도...`);
+                        await sleep(5000);
+                    }
+                }
             }
         }
     }
