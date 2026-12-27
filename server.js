@@ -285,7 +285,7 @@ async function generateQuizPool(topics) {
 
     for (let i = 0; i < workerCount; i++) {
         if (i > 0) {
-            await sleep(8000); // 다음 워커는 5초 뒤 시작
+            await sleep(5600); // 다음 워커는 5.6초 뒤 시작
         }
 
         workers.push(worker(i + 1));
