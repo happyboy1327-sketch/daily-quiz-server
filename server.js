@@ -252,6 +252,8 @@ async function generateQuizPool(topics) {
     const results = new Array(topics.length).fill(null);
     let nextIndex = 0;
 
+    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
     async function worker(workerNo) {
         while (true) {
             const currentIndex = nextIndex++;
@@ -279,9 +281,17 @@ async function generateQuizPool(topics) {
 
     const workerCount = Math.min(MAX_PARALLEL, topics.length);
 
-    await Promise.all(
-        Array.from({ length: workerCount }, (_, index) => worker(index + 1))
-    );
+    const workers = [];
+
+    for (let i = 0; i < workerCount; i++) {
+        if (i > 0) {
+            await sleep(8000); // 다음 워커는 5초 뒤 시작
+        }
+
+        workers.push(worker(i + 1));
+    }
+
+    await Promise.all(workers);
 
     // 실패한 항목은 제외하되, 성공한 퀴즈의 주제 순서는 유지
     return results.filter(Boolean);
