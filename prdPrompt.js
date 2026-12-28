@@ -1,5 +1,5 @@
 function createQuizPayload(topic) {
-  const systemPrompt = `API 응답의 출력은 제시된 JSON OUTPUT에 따른 JSON 객체 하나만 허용한다. 사고 과정, 초안, 설명, 불렛, 코드펜스는 ***절대로 출력하지 않는다***.`;
+  const systemPrompt = `API 응답의 출력은 제시된 JSON OUTPUT에 따른 JSON 객체 하나만 허용한다. ***사전 학습데이터와 불확실한 정보는 절대로 삽입 및 인용하지 않는다.***.`;
   const promptText = `
 [ROLE]
 너는 상식 퀴즈 제작 전문이다.
@@ -28,9 +28,6 @@ ${topic}에 대한 상식 퀴즈를 **오로지 JSON 형식(JSON OUTPUT)으로�
     parts: [{ text: promptText }]
   }],
     generationConfig: { 
-      thinkingConfig: {
-        "thinkingLevel": "MINIMAL"
-      },
       temperature: 0.8 
     }
   };
