@@ -101,6 +101,34 @@
             font-weight: bold;
         }
 
+        #engine-selector {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 0 0 18px;
+        }
+        #engine-selector span {
+            font-size: 0.92em;
+            font-weight: 600;
+        }
+        #engine-selector button {
+            padding: 8px 18px;
+            border: 1px solid #aaa;
+            border-radius: 20px;
+            background: transparent;
+            color: inherit;
+            cursor: pointer;
+            font: inherit;
+        }
+        #engine-selector button.active {
+            background: #315efb;
+            color: #fff;
+            border-color: #315efb;
+            font-weight: 700;
+        }
+
         @media (prefers-color-scheme: dark) {
             body {
                 background-color: #111318;
@@ -236,6 +264,11 @@
 <body>
     <div class="container">
         <h1 id="page-title">오늘의 상식 퀴즈</h1>
+        <div id="engine-selector">
+            <span>생성 엔진</span>
+            <button type="button" id="mistral-btn" onclick="setQuizEngine('mistral')">Mistral</button>
+            <button type="button" id="gemma-btn" onclick="setQuizEngine('gemma')">Gemma</button>
+        </div>
         <hr>
         
         <div id="loading" style="display: none; color: #d01c67; text-align: center; margin-bottom: 20px; font-weight: bold;">
@@ -250,8 +283,52 @@
     </div>
 
     <script>
-        const QUIZ_API_URL = '/api/quiz';
-        const ANSWER_KEY_API_URL = '/api/answer-key'; 
+        const QUIZ_ENGINES = {
+            mistral: {
+                quiz: '/api/quiz',
+                answerKey: '/api/answer-key',
+                reset: '/api/reset-quiz'
+            },
+            gemma: {
+                quiz: '/api/gemma/quiz',
+                answerKey: '/api/gemma/answer-key',
+                reset: '/api/gemma/reset-quiz'
+            }
+        };
+
+        let currentEngine = localStorage.getItem('quiz_engine') || 'mistral';
+        let QUIZ_API_URL = QUIZ_ENGINES[currentEngine].quiz;
+        let ANSWER_KEY_API_URL = QUIZ_ENGINES[currentEngine].answerKey;
+        let RESET_QUIZ_API_URL = QUIZ_ENGINES[currentEngine].reset;
+
+        function setQuizEngine(engine) {
+            if (!QUIZ_ENGINES[engine]) return;
+
+            const previousEngine = localStorage.getItem('quiz_engine');
+            if (previousEngine && previousEngine !== engine) {
+                // 엔진별로 생성된 퀴즈 캐시가 섞이지 않도록 기존 캐시 제거
+                localStorage.removeItem('MASTER_QUIZ_DATA');
+                localStorage.removeItem('LAST_FETCH_TIME');
+            }
+
+            currentEngine = engine;
+            localStorage.setItem('quiz_engine', engine);
+
+            QUIZ_API_URL = QUIZ_ENGINES[engine].quiz;
+            ANSWER_KEY_API_URL = QUIZ_ENGINES[engine].answerKey;
+            RESET_QUIZ_API_URL = QUIZ_ENGINES[engine].reset;
+
+            document.getElementById('mistral-btn')
+                .classList.toggle('active', engine === 'mistral');
+            document.getElementById('gemma-btn')
+                .classList.toggle('active', engine === 'gemma');
+
+            console.log('[퀴즈 엔진 선택]', engine);
+        }
+
+        // 저장된 엔진을 화면과 API 주소에 반영
+        setQuizEngine(currentEngine);
+
         const STORAGE_KEY = 'wrong_answers'; 
 
         let currentQuizData = []; 
@@ -396,7 +473,7 @@
             return;
         }
         
-        const response = await fetch('/api/reset-quiz', {
+        const response = await fetch(RESET_QUIZ_API_URL, {
             method: 'POST'
         });
 
