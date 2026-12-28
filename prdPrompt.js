@@ -28,7 +28,7 @@ ${topic}에 대한 상식 퀴즈를 **오로지 JSON 형식(JSON OUTPUT)으로�
     parts: [{ text: promptText }]
   }],
     generationConfig: { 
-      temperature: 0.8 
+      temperature: 0.5 
     }
   };
 }
