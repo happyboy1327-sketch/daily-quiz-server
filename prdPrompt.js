@@ -5,7 +5,7 @@ function createQuizPayload(topic) {
 너는 상식 퀴즈 제작 전문이다.
 
 [TASK]
-반드시 googleSearch 도구를 사용하여 ${topic}에 대한 중급 난도 상식 퀴즈를 **오로지 JSON 형식(JSON OUTPUT)으로만** 생성하라.
+${topic}에 대한 상식 퀴즈를 **오로지 JSON 형식(JSON OUTPUT)으로만** 생성하라. (난도: 중)
 
 [ABSOLUTE RULE]
 1. ***과도하게 학술적이며 지엽적인 용어와 흔히 출제되는 소재를 배제하고 논리적이고 독창적인 문제를 구성할 것.
@@ -26,10 +26,9 @@ function createQuizPayload(topic) {
     role: 'user',
     parts: [{ text: promptText }]
   }],
-    tools: [{ googleSearch: {} }], 
     generationConfig: { 
       thinkingConfig: {
-        "thinkingLevel": "High"
+        "thinkingLevel": "MINIMAL"
       },
       temperature: 0.8 
     }
