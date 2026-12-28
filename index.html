@@ -306,11 +306,19 @@
 
             const previousEngine = localStorage.getItem('quiz_engine');
             if (previousEngine && previousEngine !== engine) {
+                const engineName = engine === 'mistral' ? 'Mistral' : 'Gemma';
+                const confirmed = confirm(`
+            퀴즈 생성 엔진을 ${engineName}(으)로 변경할까요?\n\n` +
+            '변경하면 현재 엔진의 퀴즈 데이터가 초기화되고 새 엔진으로 문제를 불러옵니다.'
+        );
+
+                 if (!confirmed) return;
+
                 // 엔진별로 생성된 퀴즈 캐시가 섞이지 않도록 기존 캐시 제거
                 localStorage.removeItem('MASTER_QUIZ_DATA');
                 localStorage.removeItem('LAST_FETCH_TIME');
             }
-
+       
             currentEngine = engine;
             localStorage.setItem('quiz_engine', engine);
 
