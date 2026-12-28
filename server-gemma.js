@@ -184,7 +184,7 @@ async function postWithRetry(url, payload, apiKey, worker, maxRetries = 2) {
             });
 
             if ((status === 429 || status >= 500) && attempt < maxRetries && worker.name !== 'WORKER-3') {
-                const delay = 7700 * Math.pow(2, attempt) + Math.random() * 500;
+                const delay = 7700 * Math.pow(2, attempt) + Math.random() * 600;
                 console.warn(`[${worker.name}] ${delay / 1000}초 후 재시도 (${attempt + 1}/${maxRetries})`);
                 await sleep(delay);
                 continue;
@@ -301,7 +301,7 @@ async function generateSingleQuiz(topic, worker, onFailure) {
 // 6. 순차 생성
 // ==========================================
 
-const STEP_DELAY_MS = 25000;
+const STEP_DELAY_MS = 21200;
 
 const PRIMARY_WORKERS = WORKERS
     .filter(w => w.name !== 'WORKER-3' && w.apiKey);
