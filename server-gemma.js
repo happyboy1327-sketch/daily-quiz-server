@@ -302,7 +302,7 @@ async function generateSingleQuiz(topic, worker, onFailure) {
 // ==========================================
 
 const MAX_PARALLEL = 2;
-const BASE_DELAY_MS = 10000;
+const BASE_DELAY_MS = 20000;
 
 const POOL_WORKERS = WORKERS
     .slice(0, MAX_PARALLEL)
@@ -337,7 +337,7 @@ async function runWorkerPool(workers, topics, emergencyWorker) {
                     if (queue.length === 0 && activeJobs === 0) {
                         break;
                     }
-                    await sleep(600);
+                    await sleep(1000);
                     continue;
                 }
 
@@ -457,11 +457,11 @@ app.post('/api/gemma/quiz', async (req, res) => {
         }
 
         const sanitized = MASTER_QUIZ_DATA.map((q, idx) => {
-            const { anx, ...rest } = q;
+            const { correctAnswerIndex, ...rest } = q;
             return {
                 ...rest,
                 id: idx + 1,
-                token: encrypt(JSON.stringify({ id: idx + 1, anx }))
+                token: encrypt(JSON.stringify({ id: idx + 1, correctAnswerIndex }))
             };
         });
 
@@ -490,7 +490,7 @@ app.get('/api/gemma/answer-key', async (req, res) => {
             const answerKey = {};
             for (const t of tokenList) {
                 const decoded = JSON.parse(decrypt(t.trim()));
-                answerKey[decoded.id] = decoded.anx;
+                answerKey[decoded.id] = decoded.correctAnswerIndex;
             }
 
             return res.status(200).json(answerKey);
