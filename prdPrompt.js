@@ -18,20 +18,12 @@ function createQuizPayload(topic) {
 국립국어원 주소는 https://korean.go.kr/kornorms/m/m_regltn.do?#a 이다.
 4. 무관하고 불필요한 내용 및 인삿말, 불렛 없이 **오직 순수한 JSON 객체 하나만 출력하라.**
 5. 복수 정답으로 오류출제 절대 금지.
-6. **topic이 '역사'인 경우, 한국사와 세계사를 번갈아가며 낼 것.**
-7. choices는 정확히 4개의 보기 문자열이며, correctAnswerIndex는 0부터 시작.
+6. **t가 '역사'인 경우, 한국사와 세계사를 번갈아가며 낼 것.**
+7. ch는 정확히 4개의 보기 문자열이며, anx는 0부터 시작.
 
 
 [JSON SCHEMA]
-{
-  "topic": "${topic}",
-  "concept_summary": "출제할 핵심 내용 요약",
-  "question": "질문",
-  "choices": ["보기1", "보기2", "보기3", "보기4"],
-  "correctAnswerIndex": 2,
-  "correctAnswerText": "보기3",
-  "explanation": "해설 [출처: ...]"
-}
+{ "t": "${topic}", "cps": "출제할 핵심 내용 요약", "qu": "질문", "ch": ["보기1", "보기2", "보기3", "보기4"], "anx": 2, "atx": "보기3", "exl": "해설 [출처: ...]" }
 
 `;
 
@@ -46,8 +38,7 @@ function createQuizPayload(topic) {
     tools: [{ googleSearch: {} }], 
     generationConfig: { 
       thinkingConfig: {
-        includeThoughts: false,
-        "thinkingLevel": "HIGH"
+        "thinkingLevel": "High"
       },
       temperature: 0.3 
     }
