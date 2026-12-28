@@ -13,7 +13,7 @@ const GAS_WEB_APP_URL =
     process.env.GAS_WEB_APP_URL ||
     'https://script.google.com/macros/s/AKfycby3m1KHhx7s18lLEPziB0GS9B-Eo-2nsob4BOtj7hDP3i9_VOe57XjghjA1MslyPh2CQg/exec';
 
-const GAS_TIMEOUT_MS = 125000;
+const GAS_TIMEOUT_MS = 105000;
 const MAX_PARALLEL = 2;
 
 // ==========================================
@@ -67,22 +67,6 @@ function decrypt(token) {
 }
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-
-app.disable('x-powered-by');
-
-app.use((req, res, next) => {
-    res.setHeader('X-Content-Type-Options', 'nosniff');
-    res.setHeader('X-Frame-Options', 'DENY');
-    res.setHeader('X-XSS-Protection', '1; mode=block');
-
-    if (req.path.startsWith('/api/')) {
-        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-    } else {
-        res.setHeader('Cache-Control', 'public, s-maxage=3600, max-age=3600');
-    }
-
-    next();
-});
 
 app.use(cors({
     origin: 'https://daily-quiz10.vercel.app',
@@ -295,7 +279,7 @@ async function generateQuizPool(topics) {
 
     for (let i = 0; i < workerCount; i++) {
         if (i > 0) {
-            await sleep(5600); // 다음 워커는 5.6초 뒤 시작
+            await sleep(7000);
         }
 
         workers.push(worker(i + 1));
