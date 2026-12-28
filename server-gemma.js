@@ -298,93 +298,52 @@ async function generateSingleQuiz(topic, worker, onFailure) {
 }
 
 // ==========================================
-// 6. 워커 풀
+// 6. 순차 생성
 // ==========================================
 
-const MAX_PARALLEL = 2;
-const BASE_DELAY_MS = 20000;
+const STEP_DELAY_MS = 25000;
 
-const POOL_WORKERS = WORKERS
-    .slice(0, MAX_PARALLEL)
-    .filter(w => w.apiKey);
+const PRIMARY_WORKERS = WORKERS
+    .filter(w => w.name !== 'WORKER-3' && w.apiKey);
 
 const EMERGENCY_WORKER = WORKERS.find(
     w => w.name === 'WORKER-3' && w.apiKey
 );
 
-async function runWorkerPool(workers, topics, emergencyWorker) {
-    const queue = topics.map((topic, index) => ({
-        topic,
-        index,
-        attempts: 0,
-        failedBy: null
-    }));
+async function runSequentialQuizGeneration(topics, primaryWorkers, emergencyWorker) {
+    const results = [];
 
-    const results = new Array(topics.length).fill(null);
-    const MAX_REASSIGN_ATTEMPTS = 1;
+    for (let i = 0; i < topics.length; i++) {
+        const topic = topics[i];
+        const worker = primaryWorkers.length > 0
+            ? primaryWorkers[i % primaryWorkers.length]
+            : emergencyWorker;
 
-    let activeJobs = 0;
+        if (!worker) {
+            console.error('[순차 생성] 사용 가능한 워커가 없습니다.');
+            break;
+        }
 
-    async function runSlot(worker) {
-        console.log(`[${worker.name}] 슬롯 시작`);
-        let done = 0;
+        let result = await generateSingleQuiz(topic, worker);
 
-        try {
-            while (true) {
-                const jobIndex = queue.findIndex(job => job.failedBy !== worker.name);
+        if (!result && emergencyWorker && worker.name !== emergencyWorker.name) {
+            console.warn(`[${worker.name}] ${topic} 실패 -> 3.2초 후 ${emergencyWorker.name} 순차 재시도`);
+            await sleep(3200);
+            result = await generateSingleQuiz(topic, emergencyWorker);
+        }
 
-                if (jobIndex === -1) {
-                    if (queue.length === 0 && activeJobs === 0) {
-                        break;
-                    }
-                    await sleep(1000);
-                    continue;
-                }
+        if (result) {
+            results.push(result);
+        } else {
+            console.error(`[순차 생성] ${topic} 최종 실패`);
+        }
 
-                const [job] = queue.splice(jobIndex, 1);
-                activeJobs++;
-
-                let result = null;
-                try {
-                    result = await generateSingleQuiz(job.topic, worker);
-                } finally {
-                    activeJobs--;
-                }
-
-                const isActualLastProblem = queue.length === 0 && activeJobs === 0;
-
-                if (result) {
-                    results[job.index] = result;
-                    done++;
-                } else if (
-                    isActualLastProblem &&
-                    job.attempts < MAX_REASSIGN_ATTEMPTS &&
-                    emergencyWorker?.apiKey
-                ) {
-                    console.warn(`[${worker.name}] 마지막 문제 실패 -> 3.2초 후 WORKER-3 단독 재생성`);
-                    job.attempts++;
-                    job.failedBy = worker.name;
-                    await sleep(3200);
-
-                    const emergencyResult = await generateSingleQuiz(job.topic, emergencyWorker);
-                    results[job.index] = emergencyResult;
-                    if (!emergencyResult) console.error('[WORKER-3] 마지막 문제 비상 생성 실패');
-                } else {
-                    console.error(`[${worker.name}] ${job.topic} 최종 실패`);
-                }
-
-                const hasRemainingForSelf = queue.some(j => j.failedBy !== worker.name);
-                if (hasRemainingForSelf) {
-                    await sleep(BASE_DELAY_MS);
-                }
-            }
-        } finally {
-            console.log(`[${worker.name}] 슬롯 종료: ${done}개 성공`);
+        if (i < topics.length - 1) {
+            await sleep(STEP_DELAY_MS);
         }
     }
 
-    await Promise.all(workers.map(worker => runSlot(worker)));
-    return results.filter(Boolean);
+    return results;
 }
 
 // ==========================================
@@ -439,12 +398,12 @@ app.post('/api/gemma/quiz', async (req, res) => {
         MASTER_QUIZ_DATA = [];
 
         console.log('\n================================');
-        console.log(`[워커 풀 시작] 최대 ${MAX_PARALLEL}개 병렬 / 완료 후 ${BASE_DELAY_MS / 1000}초 지연`);
+        console.log(`[순차 생성 시작] 1개씩 실행 / 문제 간 ${STEP_DELAY_MS / 1000}초 지연`);
         console.log('================================');
 
-        MASTER_QUIZ_DATA = await runWorkerPool(
-            POOL_WORKERS,
+        MASTER_QUIZ_DATA = await runSequentialQuizGeneration(
             shuffledTopics,
+            PRIMARY_WORKERS,
             EMERGENCY_WORKER
         );
 
