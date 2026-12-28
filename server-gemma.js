@@ -332,13 +332,13 @@ if (!parsed) {
 }
 
         if (
-            typeof parsed.question !== 'string' ||
-            !Array.isArray(parsed.choices) ||
-            parsed.choices.length !== 4 ||
-            !Number.isInteger(parsed.correctAnswerIndex) ||
-            parsed.correctAnswerIndex < 0 ||
-            parsed.correctAnswerIndex > 3 ||
-            typeof parsed.explanation !== 'string'
+            typeof parsed.qu !== 'string' ||
+            !Array.isArray(parsed.ch) ||
+            parsed.ch.length !== 4 ||
+            !Number.isInteger(parsed.anx) ||
+            parsed.anx < 0 ||
+            parsed.anx > 3 ||
+            typeof parsed.exl !== 'string'
         ) {
             throw new Error('퀴즈 데이터 검증 실패');
         }
@@ -347,13 +347,13 @@ if (!parsed) {
 
         return {
             topic,
-            question: parsed.question,
-            choices: parsed.choices,
-            correctAnswerIndex: parsed.correctAnswerIndex,
+            question: parsed.qu,
+            choices: parsed.ch,
+            correctAnswerIndex: parsed.anx,
             correctAnswerText:
-                parsed.correctAnswerText ||
-                parsed.choices[parsed.correctAnswerIndex],
-            explanation: parsed.explanation
+                parsed.atx ||
+                parsed.ch[parsed.anx],
+            explanation: parsed.exl
         };
 
     } catch (err) {
@@ -630,7 +630,7 @@ app.post('/api/gemma/quiz', async (req, res) => {
 
         const sanitized = MASTER_QUIZ_DATA.map((q, idx) => {
 
-            const { correctAnswerIndex, ...rest } = q;
+            const { anx, ...rest } = q;
 
             return {
                 ...rest,
@@ -638,7 +638,7 @@ app.post('/api/gemma/quiz', async (req, res) => {
                 token: encrypt(
                     JSON.stringify({
                         id: idx + 1,
-                        correctAnswerIndex
+                        anx
                     })
                 )
             };
@@ -684,7 +684,7 @@ app.get('/api/gemma/answer-key', async (req, res) => {
                 );
 
                 answerKey[decoded.id] =
-                    decoded.correctAnswerIndex;
+                    decoded.anx;
             }
 
             return res.status(200).json(answerKey);
