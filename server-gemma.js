@@ -217,7 +217,7 @@ async function generateSingleQuiz(topic, worker, onFailure) {
             : GEMINI_PROXY_BASE_URL;
 
     const API_URL =
-        `${API_BASE_URL}/v1beta/models/${encodeURIComponent(worker.model)}:generateContent`;
+        `${API_BASE_URL}/v1beta/models/${worker.model}:generateContent`;
 
     console.log(`\n[${worker.name}] 주제: ${topic} 생성 중...`);
 
