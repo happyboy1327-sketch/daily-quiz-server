@@ -295,7 +295,7 @@ async function generateQuizPool(topics) {
 // 6. 퀴즈 생성 API
 // ==========================================
 
-app.post('/api/quiz', async (req, res) => {
+app.post('/api/gemma/quiz', async (req, res) => {
     try {
         // 전체 주제를 무작위 셔플한 뒤 서로 다른 5개 주제 선택
         const shuffledTopics = shuffleArray(ALL_TOPICS).slice(0, 5);
@@ -351,7 +351,7 @@ app.post('/api/quiz', async (req, res) => {
 // 7. 정답 확인 API
 // ==========================================
 
-app.get('/api/answer-key', (req, res) => {
+app.get('/api/gemma/answer-key', (req, res) => {
     const tokenInput =
         req.query.tokens ||
         req.query.token ||
@@ -398,7 +398,7 @@ app.get('/api/answer-key', (req, res) => {
 // 8. 퀴즈 초기화 API
 // ==========================================
 
-app.post('/api/reset-quiz', (req, res) => {
+app.post('/api/gemma/reset-quiz', (req, res) => {
     MASTER_QUIZ_DATA = [];
 
     return res.status(200).json({
