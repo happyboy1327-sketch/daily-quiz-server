@@ -16,7 +16,7 @@ const WORKERS = [
     {
         id: 1,
         name: 'WORKER-1',
-        model: 'gemini-3.5-flash',
+        model: 'gemini-3.6-flash',
         apiKey: process.env.GEMINI_API_KEY_2
     },
     {
@@ -74,7 +74,6 @@ function decrypt(token) {
     return decrypted;
 }
 
-app.disable('x-powered-by');
 
 app.use((req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -143,7 +142,7 @@ function extractJsonFromText(rawText) {
 
 const geminiClient = axios.create({
     headers: { 'Content-Type': 'application/json' },
-    timeout: 90000
+    timeout: 86000
 });
 
 // ==========================================
@@ -184,7 +183,7 @@ async function postWithRetry(url, payload, apiKey, worker, maxRetries = 2) {
             });
 
             if ((status === 429 || status >= 500) && attempt < maxRetries && worker.name !== 'WORKER-3') {
-                const delay = 7700 * Math.pow(2, attempt) + Math.random() * 600;
+                const delay = 6700 * Math.pow(2, attempt) + Math.random() * 600;
                 console.warn(`[${worker.name}] ${delay / 1000}초 후 재시도 (${attempt + 1}/${maxRetries})`);
                 await sleep(delay);
                 continue;
@@ -301,7 +300,7 @@ async function generateSingleQuiz(topic, worker, onFailure) {
 // 6. 순차 생성
 // ==========================================
 
-const STEP_DELAY_MS = 21200;
+const STEP_DELAY_MS = 18800;
 
 const PRIMARY_WORKERS = WORKERS
     .filter(w => w.name !== 'WORKER-3' && w.apiKey);
@@ -327,8 +326,8 @@ async function runSequentialQuizGeneration(topics, primaryWorkers, emergencyWork
         let result = await generateSingleQuiz(topic, worker);
 
         if (!result && emergencyWorker && worker.name !== emergencyWorker.name) {
-            console.warn(`[${worker.name}] ${topic} 실패 -> 3.2초 후 ${emergencyWorker.name} 순차 재시도`);
-            await sleep(3200);
+            console.warn(`[${worker.name}] ${topic} 실패 -> 3초 후 ${emergencyWorker.name} 순차 재시도`);
+            await sleep(300);
             result = await generateSingleQuiz(topic, emergencyWorker);
         }
 
