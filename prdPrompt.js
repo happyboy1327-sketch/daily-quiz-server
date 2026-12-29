@@ -1,4 +1,6 @@
 function createQuizPayload(topic) {
+  const isKoreanSpelling = topic === '한글 맞춤법';
+
   const systemPrompt = `API 응답의 출력은 제시된 JSON OUTPUT에 따른 JSON 객체 하나만 허용한다. 확실하게 검증된 사실만 출제하라.`;
 
   // '한글 맞춤법' 주제일 때만 적용할 전용 규칙
@@ -48,6 +50,11 @@ ${koreanSpellingRule}
       topP: 0.5
     }
   };
+  if (isKoreanSpelling) {
+    payload.tools = [{ googleSearch: {} }];
+  }
+
+  return payload;
 }
 
 module.exports = { createQuizPayload };
