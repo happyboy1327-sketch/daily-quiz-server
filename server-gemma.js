@@ -88,6 +88,49 @@ app.use((req, res, next) => {
     next();
 });
 
+function normalizeText(text) {
+    return String(text).trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function textToNgramVector(text, n = 2) {
+    const clean = normalizeText(text).replace(/[^\p{L}\p{N}]/gu, '');
+    const vector = new Map();
+    if (clean.length === 0) return vector;
+    if (clean.length < n) {
+        vector.set(clean, 1);
+        return vector;
+    }
+    for (let i = 0; i <= clean.length - n; i++) {
+        const gram = clean.slice(i, i + n);
+        vector.set(gram, (vector.get(gram) || 0) + 1);
+    }
+    return vector;
+}
+
+function cosineSimilarityMap(vecA, vecB) {
+    if (vecA.size === 0 || vecB.size === 0) return 0;
+    let dotProduct = 0, normA = 0, normB = 0;
+    for (const [key, valA] of vecA.entries()) {
+        normA += valA * valA;
+        if (vecB.has(key)) dotProduct += valA * vecB.get(key);
+    }
+    for (const valB of vecB.values()) normB += valB * valB;
+    return (normA === 0 || normB === 0) ? 0 : dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
+}
+
+function validateChoicesSimilarity(choices, threshold = 0.85) {
+    const normalizedList = choices.map(normalizeText);
+    if (new Set(normalizedList).size !== choices.length) return false;
+
+    const vectors = choices.map(choice => textToNgramVector(choice, 2));
+    for (let i = 0; i < vectors.length; i++) {
+        for (let j = i + 1; j < vectors.length; j++) {
+            if (cosineSimilarityMap(vectors[i], vectors[j]) >= threshold) return false;
+        }
+    }
+    return true;
+}
+
 function extractJsonFromText(rawText) {
     if (typeof rawText !== 'string' || !rawText.trim()) {
         throw new Error('응답 텍스트가 비어 있습니다.');
@@ -273,6 +316,9 @@ async function generateSingleQuiz(topic, worker, onFailure) {
             typeof parsed.exl !== 'string'
         ) {
             throw new Error('퀴즈 데이터 검증 실패');
+        }
+        if (!validateChoicesSimilarity(parsed.ch, 0.85)) {
+            throw new Error('선택지(ch) 벡터 유사도 검증 실패');
         }
 
         console.log(`[${worker.name}] [SUCCESS] ${topic} 생성 완료`);
