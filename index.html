@@ -332,7 +332,8 @@
                 .classList.toggle('active', engine === 'gemma');
 
             console.log('[퀴즈 엔진 선택]', engine);
-        }
+            alert('${engineName}(으)로 변경되었습니다.');
+                  }
 
         // 저장된 엔진을 화면과 API 주소에 반영
         setQuizEngine(currentEngine);
