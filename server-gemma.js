@@ -92,7 +92,7 @@ function normalizeText(text) {
     return String(text).trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-function textToNgramVector(text, n = 2) {
+function textToNgramVector(text, n = 3) {
     const clean = normalizeText(text).replace(/[^\p{L}\p{N}]/gu, '');
     const vector = new Map();
     if (clean.length === 0) return vector;
@@ -118,18 +118,35 @@ function cosineSimilarityMap(vecA, vecB) {
     return (normA === 0 || normB === 0) ? 0 : dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
 }
 
-function validateChoicesSimilarity(choices, threshold = 0.85) {
+function validateChoicesSimilarity(choices, threshold = 0.92, topic = '') {
     const normalizedList = choices.map(normalizeText);
+    // 1. 공백/대소문자 제외하고 완전히 동일한 보기는 무조건 차단
     if (new Set(normalizedList).size !== choices.length) return false;
+
+    // 2. 맞춤법, 코딩처럼 원래 보기가 비슷할 수밖에 없는 주제는 중복만 없으면 통과
+    const strictExceptionTopics = ['한글 맞춤법', '코딩'];
+    if (strictExceptionTopics.includes(topic)) {
+        return true;
+    }
+
+    // 3. 짧은 선택지(8자 미만)는 2-gram 유사도가 과하게 높게 나오므로 검사 제외
+    if (choices.some(c => normalizeText(c).length < 8)) {
+        return true;
+    }
 
     const vectors = choices.map(choice => textToNgramVector(choice, 2));
     for (let i = 0; i < vectors.length; i++) {
         for (let j = i + 1; j < vectors.length; j++) {
-            if (cosineSimilarityMap(vectors[i], vectors[j]) >= threshold) return false;
+            const sim = cosineSimilarityMap(vectors[i], vectors[j]);
+            if (sim >= threshold) {
+                console.warn(`[유사도 초과] (${sim.toFixed(2)}) "${choices[i]}" <-> "${choices[j]}"`);
+                return false;
+            }
         }
     }
     return true;
 }
+
 
 function extractJsonFromText(rawText) {
     if (typeof rawText !== 'string' || !rawText.trim()) {
@@ -317,7 +334,7 @@ async function generateSingleQuiz(topic, worker, onFailure) {
         ) {
             throw new Error('퀴즈 데이터 검증 실패');
         }
-        if (!validateChoicesSimilarity(parsed.ch, 0.85)) {
+        if (!validateChoicesSimilarity(parsed.ch, 0.92, topic)) {
             throw new Error('선택지(ch) 벡터 유사도 검증 실패');
         }
 
