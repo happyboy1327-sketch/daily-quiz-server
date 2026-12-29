@@ -360,20 +360,26 @@ async function runSequentialQuizGeneration(topics, primaryWorkers, emergencyWork
 
     for (let i = 0; i < topics.length; i++) {
         const topic = topics[i];
-        const worker = primaryWorkers.length > 0
-            ? primaryWorkers[i % primaryWorkers.length]
-            : emergencyWorker;
+        
+        let worker;
+        if (topic === '한글 맞춤법') {
+            worker = emergencyWorker;
+        } else {
+            worker = primaryWorkers.length > 0
+                ? primaryWorkers[i % primaryWorkers.length]
+                : emergencyWorker;
+        }
 
         if (!worker) {
             console.error('[순차 생성] 사용 가능한 워커가 없습니다.');
-            break;
+            continue; 
         }
 
         let result = await generateSingleQuiz(topic, worker);
 
         if (!result && emergencyWorker && worker.name !== emergencyWorker.name) {
             console.warn(`[${worker.name}] ${topic} 실패 -> 3초 후 ${emergencyWorker.name} 순차 재시도`);
-            await sleep(300);
+            await sleep(3000); // 기존 300ms를 로그에 맞춰 3000ms로 수정 가능
             result = await generateSingleQuiz(topic, emergencyWorker);
         }
 
