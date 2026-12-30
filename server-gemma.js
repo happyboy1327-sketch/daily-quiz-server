@@ -28,7 +28,7 @@ const WORKERS = [
     {
         id: 3,
         name: 'WORKER-3',
-        model: 'gemini-helium',
+        model: 'gemma-4-31b-it',
         apiKey: process.env.GEMINI_API_KEY_3
     }
 ];
@@ -202,7 +202,7 @@ function extractJsonFromText(rawText) {
 
 const geminiClient = axios.create({
     headers: { 'Content-Type': 'application/json' },
-    timeout: 86000
+    timeout: 95000
 });
 
 // ==========================================
