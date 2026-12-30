@@ -232,63 +232,86 @@ if (Array.isArray(result?.quizzes)) {
 // 5. 동시 실행 제한 처리
 // ==========================================
 
+// ==========================================
+// 5. 동시 실행 제한 처리 (워커 슬롯 독점 보장)
+// ==========================================
+
+let poolLockPromise = Promise.resolve();
+
 async function generateQuizPool(topics) {
-    const results = new Array(topics.length).fill(null);
-    let nextIndex = 0;
+    const runPool = async () => {
+        const results = new Array(topics.length).fill(null);
+        const queue = topics.map((topic, index) => ({ index, topic }));
+        const workerCount = Math.min(MAX_PARALLEL, topics.length);
 
-    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+        const slots = Array.from({ length: workerCount }, (_, idx) => ({
+            id: idx + 1,
+            busy: false,
+            currentTopic: null
+        }));
 
-    // 5. 동시 실행 제한 + Vercel 측 재시도(최대 2회 시도) 처리
-    async function worker(workerNo) {
-        while (true) {
-            const currentIndex = nextIndex++;
+        const maxAttempts = 2; // 최초 1회 + 실패 시 재시도 1회
 
-            if (currentIndex >= topics.length) {
-                return;
-            }
+        async function runWorkerSlot(slot) {
+            while (queue.length > 0) {
+                const job = queue.shift();
+                if (!job) break;
 
-            const topic = topics[currentIndex];
-            const maxAttempts = 2; // 최초 1회 + 실패 시 재시도 1회
+                slot.busy = true;
+                slot.currentTopic = job.topic;
 
-            for (let attempt = 1; attempt <= maxAttempts; attempt++) {
                 try {
-                    console.log(`[GAS 작업자-${workerNo}] ${topic} 생성 시작 (${attempt}/${maxAttempts})`);
+                    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+                        try {
+                            console.log(
+                                `[GAS 작업자-${slot.id}] ${job.topic} 생성 시작 (${attempt}/${maxAttempts})`
+                            );
 
-                    const quiz = await generateQuizByTopic(topic);
-                    results[currentIndex] = quiz;
+                            const quiz = await generateQuizByTopic(job.topic);
+                            results[job.index] = quiz;
 
-                    console.log(`[GAS 작업자-${workerNo}] ${topic} 생성 성공 (${attempt}/${maxAttempts})`);
-                    break; // 성공하면 재시도 루프 탈출
-                } catch (err) {
-                    console.error(`[GAS 작업자-${workerNo}] ${topic} 생성 실패 (${attempt}/${maxAttempts})`, {
-                        message: err.message
-                    });
+                            console.log(
+                                `[GAS 작업자-${slot.id}] ${job.topic} 생성 성공 (${attempt}/${maxAttempts})`
+                            );
+                            break;
+                        } catch (err) {
+                            console.error(
+                                `[GAS 작업자-${slot.id}] ${job.topic} 생성 실패 (${attempt}/${maxAttempts})`,
+                                { message: err.message }
+                            );
 
-                    if (attempt < maxAttempts) {
-                        console.log(`[GAS 작업자-${workerNo}] ${topic} 5초 후 재시도...`);
-                        await sleep(5000);
+                            if (attempt < maxAttempts) {
+                                console.log(
+                                    `[GAS 작업자-${slot.id}] ${job.topic} 5초 후 재시도...`
+                                );
+                                await sleep(5000);
+                            }
+                        }
                     }
+                } finally {
+                    // 성공/실패/재시도/대기가 모두 끝난 뒤에만 다음 작업 수신 가능
+                    slot.currentTopic = null;
+                    slot.busy = false;
                 }
             }
         }
-    }
 
-    const workerCount = Math.min(MAX_PARALLEL, topics.length);
-
-    const workers = [];
-
-    for (let i = 0; i < workerCount; i++) {
-        if (i > 0) {
-            await sleep(8000);
+        const workerPromises = [];
+        for (let i = 0; i < workerCount; i++) {
+            if (i > 0) {
+                await sleep(8000);
+            }
+            workerPromises.push(runWorkerSlot(slots[i]));
         }
 
-        workers.push(worker(i + 1));
-    }
+        await Promise.all(workerPromises);
+        return results.filter(Boolean);
+    };
 
-    await Promise.all(workers);
-
-    // 실패한 항목은 제외하되, 성공한 퀴즈의 주제 순서는 유지
-    return results.filter(Boolean);
+    // 동일 인스턴스 내 /api/quiz 동시 호출 시 풀 중복 실행 방지
+    const nextRun = poolLockPromise.then(runPool, runPool);
+    poolLockPromise = nextRun.then(() => undefined, () => undefined);
+    return nextRun;
 }
 
 // ==========================================
