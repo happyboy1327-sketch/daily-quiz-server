@@ -343,6 +343,7 @@ async function unlockAudio() {
 }
 
 function playVibrationSound() {
+    alert('소리 실행됨!'); 
     keepAliveAudio.pause();
     keepAliveAudio.currentTime = 0;
 
@@ -611,7 +612,7 @@ function playVibrationSound() {
 
 async function loadQuizData(retryCount = 0) {
     if (isQuizLoading && retryCount === 0) return;
-    if (retryCount === 0) unlockAudio(); 
+    if (retryCount === 0) await unlockAudio(); 
     isQuizLoading = true;
 
     pageTitle.textContent = '오늘의 상식 퀴즈';
