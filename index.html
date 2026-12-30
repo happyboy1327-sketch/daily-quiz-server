@@ -308,33 +308,55 @@
         }
 
         function playVibrationSound() {
-            if (!audioCtx) return;
+    if (!audioCtx) return;
 
-            const pattern = [
-                { duration: 0.15, delay: 0 },
-                { duration: 0.2, delay: 0.23 }
-            ];
+    // 진동 2번 울리는 패턴 (0.16초 울림 -> 0.09초 쉼 -> 0.18초 울림)
+    const bursts = [
+        { delay: 0, duration: 0.16 },
+        { delay: 0.25, duration: 0.18 }
+    ];
 
-            pattern.forEach(({ duration, delay }) => {
-                const now = audioCtx.currentTime + delay;
-                const osc = audioCtx.createOscillator();
-                const gainNode = audioCtx.createGain();
+    bursts.forEach(({ delay, duration }) => {
+        const now = audioCtx.currentTime + delay;
 
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(110, now);
+        // 1. 주머니 속에서 먹먹하게 울리는 더 낮은 저음 (115Hz)
+        const motorOsc = audioCtx.createOscillator();
+        motorOsc.type = 'sine';
+        motorOsc.frequency.setValueAtTime(115, now);
 
-                gainNode.gain.setValueAtTime(0.01, now);
-                gainNode.gain.exponentialRampToValueAtTime(0.3, now + 0.02);
-                gainNode.gain.exponentialRampToValueAtTime(0.01, now + duration);
+        // 2. 옷감에 흡수되어 은은하게 느껴지는 모터 떨림 (초당 32번)
+        const rattleOsc = audioCtx.createOscillator();
+        rattleOsc.type = 'sine';
+        rattleOsc.frequency.setValueAtTime(32, now);
 
-                osc.connect(gainNode);
-                gainNode.connect(audioCtx.destination);
+        const rattleDepth = audioCtx.createGain();
+        rattleDepth.gain.setValueAtTime(0.12, now); // 떨림 폭을 절반으로 줄여 부드럽게
 
-                osc.start(now);
-                osc.stop(now + duration);
-            });
-        }
-        // ▲▲▲ [추가 1 끝] ▲▲▲
+        // 3. 옷감 필터 (날카로운 소리를 먹먹하게 감싸주는 역할)
+        const pocketFilter = audioCtx.createBiquadFilter();
+        pocketFilter.type = 'lowpass';
+        pocketFilter.frequency.setValueAtTime(180, now); // 180Hz 이상 고음 차단
+
+        const mainGain = audioCtx.createGain();
+        mainGain.gain.setValueAtTime(0.001, now);
+        mainGain.gain.linearRampToValueAtTime(0.45, now + 0.025); // 부드럽게 시작
+        mainGain.gain.setValueAtTime(0.45, now + duration - 0.025);
+        mainGain.gain.exponentialRampToValueAtTime(0.001, now + duration); // 묵직하게 정지
+
+        // 연결 구조: 모터 + 떨림 -> 볼륨 -> 옷감 필터 -> 스피커
+        rattleOsc.connect(rattleDepth);
+        rattleDepth.connect(mainGain.gain);
+
+        motorOsc.connect(mainGain);
+        mainGain.connect(pocketFilter);
+        pocketFilter.connect(audioCtx.destination);
+
+        motorOsc.start(now);
+        rattleOsc.start(now);
+        motorOsc.stop(now + duration);
+        rattleOsc.stop(now + duration);
+    });
+}
 
         let currentEngine = localStorage.getItem('quiz_engine') || 'mistral';
         let QUIZ_API_URL = QUIZ_ENGINES[currentEngine].quiz;
