@@ -13,7 +13,7 @@ const GAS_WEB_APP_URL =
     process.env.GAS_WEB_APP_URL ||
     'https://script.google.com/macros/s/AKfycby3m1KHhx7s18lLEPziB0GS9B-Eo-2nsob4BOtj7hDP3i9_VOe57XjghjA1MslyPh2CQg/exec';
 
-const GAS_TIMEOUT_MS = 105000;
+const GAS_TIMEOUT_MS = 89000;
 const MAX_PARALLEL = 2;
 
 // ==========================================
@@ -279,7 +279,7 @@ async function generateQuizPool(topics) {
 
     for (let i = 0; i < workerCount; i++) {
         if (i > 0) {
-            await sleep(7000);
+            await sleep(8000);
         }
 
         workers.push(worker(i + 1));
