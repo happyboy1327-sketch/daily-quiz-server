@@ -298,27 +298,59 @@
         // ▼▼▼ [추가 1] 진동 소리 생성 코드 ▼▼▼
         let audioCtx = null;
 
-        async function unlockAudio() {
+function createSilentAudio() {
+    const sampleRate = 8000;
+    const numSamples = sampleRate;
+    const buffer = new ArrayBuffer(44 + numSamples);
+    const view = new DataView(buffer);
+
+    const writeString = (offset, str) => {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+    };
+
+    writeString(0, 'RIFF');
+    view.setUint32(4, 36 + numSamples, true);
+    writeString(8, 'WAVE');
+    writeString(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate, true);
+    view.setUint16(32, 1, true);
+    view.setUint16(34, 8, true);
+    writeString(36, 'data');
+    view.setUint32(40, numSamples, true);
+    for (let i = 44; i < 44 + numSamples; i++) view.setUint8(i, 128);
+
+    const blob = new Blob([buffer], { type: 'audio/wav' });
+    const audio = new Audio(URL.createObjectURL(blob));
+    audio.loop = true;
+    return audio;
+}
+
+const keepAliveAudio = createSilentAudio();
+
+async function unlockAudio() {
+    keepAliveAudio.play().catch(() => {});
+
     if (!audioCtx) {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     }
     if (audioCtx.state === 'suspended') {
         await audioCtx.resume();
     }
-
-    // 0.01초 무음 재생으로 브라우저 잠금 즉시 해제
-    const buffer = audioCtx.createBuffer(1, 1, 22050);
-    const source = audioCtx.createBufferSource();
-    source.buffer = buffer;
-    source.connect(audioCtx.destination);
-    source.start(0);
 }
 
+function playVibrationSound() {
+    keepAliveAudio.pause();
+    keepAliveAudio.currentTime = 0;
 
-        function playVibrationSound() {
     if (!audioCtx) return;
+    if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+    }
 
-    // 진동 2번 울리는 패턴 (0.16초 울림 -> 0.09초 쉼 -> 0.18초 울림)
     const bursts = [
         { delay: 0, duration: 0.16 },
         { delay: 0.25, duration: 0.18 }
@@ -327,31 +359,27 @@
     bursts.forEach(({ delay, duration }) => {
         const now = audioCtx.currentTime + delay;
 
-        // 1. 주머니 속에서 먹먹하게 울리는 더 낮은 저음 (115Hz)
         const motorOsc = audioCtx.createOscillator();
-        motorOsc.type = 'sine';
-        motorOsc.frequency.setValueAtTime(115, now);
+        motorOsc.type = 'triangle';
+        motorOsc.frequency.setValueAtTime(190, now);
 
-        // 2. 옷감에 흡수되어 은은하게 느껴지는 모터 떨림 (초당 32번)
         const rattleOsc = audioCtx.createOscillator();
         rattleOsc.type = 'sine';
         rattleOsc.frequency.setValueAtTime(32, now);
 
         const rattleDepth = audioCtx.createGain();
-        rattleDepth.gain.setValueAtTime(0.12, now); // 떨림 폭을 절반으로 줄여 부드럽게
+        rattleDepth.gain.setValueAtTime(0.2, now);
 
-        // 3. 옷감 필터 (날카로운 소리를 먹먹하게 감싸주는 역할)
         const pocketFilter = audioCtx.createBiquadFilter();
         pocketFilter.type = 'lowpass';
-        pocketFilter.frequency.setValueAtTime(180, now); // 180Hz 이상 고음 차단
+        pocketFilter.frequency.setValueAtTime(350, now);
 
         const mainGain = audioCtx.createGain();
         mainGain.gain.setValueAtTime(0.001, now);
-        mainGain.gain.linearRampToValueAtTime(0.45, now + 0.025); // 부드럽게 시작
-        mainGain.gain.setValueAtTime(0.45, now + duration - 0.025);
-        mainGain.gain.exponentialRampToValueAtTime(0.001, now + duration); // 묵직하게 정지
+        mainGain.gain.linearRampToValueAtTime(0.8, now + 0.02);
+        mainGain.gain.setValueAtTime(0.8, now + duration - 0.02);
+        mainGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
 
-        // 연결 구조: 모터 + 떨림 -> 볼륨 -> 옷감 필터 -> 스피커
         rattleOsc.connect(rattleDepth);
         rattleDepth.connect(mainGain.gain);
 
@@ -583,7 +611,7 @@
 
 async function loadQuizData(retryCount = 0) {
     if (isQuizLoading && retryCount === 0) return;
-    if (retryCount === 0) await unlockAudio(); 
+    if (retryCount === 0) unlockAudio(); 
     isQuizLoading = true;
 
     pageTitle.textContent = '오늘의 상식 퀴즈';
