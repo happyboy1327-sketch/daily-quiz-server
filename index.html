@@ -295,6 +295,46 @@
                 reset: '/api/gemma/reset-quiz'
             }
         };
+        // ▼▼▼ [추가 1] 진동 소리 생성 코드 ▼▼▼
+        let audioCtx = null;
+
+        function unlockAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playVibrationSound() {
+            if (!audioCtx) return;
+
+            const pattern = [
+                { duration: 0.15, delay: 0 },
+                { duration: 0.2, delay: 0.23 }
+            ];
+
+            pattern.forEach(({ duration, delay }) => {
+                const now = audioCtx.currentTime + delay;
+                const osc = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(110, now);
+
+                gainNode.gain.setValueAtTime(0.01, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.3, now + 0.02);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + duration);
+
+                osc.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+
+                osc.start(now);
+                osc.stop(now + duration);
+            });
+        }
+        // ▲▲▲ [추가 1 끝] ▲▲▲
 
         let currentEngine = localStorage.getItem('quiz_engine') || 'mistral';
         let QUIZ_API_URL = QUIZ_ENGINES[currentEngine].quiz;
@@ -513,6 +553,7 @@
 
 async function loadQuizData(retryCount = 0) {
     if (isQuizLoading && retryCount === 0) return;
+    if (retryCount === 0) unlockAudio(); 
     isQuizLoading = true;
 
     pageTitle.textContent = '오늘의 상식 퀴즈';
@@ -586,6 +627,7 @@ async function loadQuizData(retryCount = 0) {
         loadingDiv.style.display = 'none';
         currentQuestionIndex = 0;
         score = 0;
+        playVibrationSound();
         displayQuestion();
 
     } catch (error) {
