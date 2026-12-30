@@ -298,14 +298,22 @@
         // ▼▼▼ [추가 1] 진동 소리 생성 코드 ▼▼▼
         let audioCtx = null;
 
-        function unlockAudio() {
-            if (!audioCtx) {
-                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-            }
-            if (audioCtx.state === 'suspended') {
-                audioCtx.resume();
-            }
-        }
+        async function unlockAudio() {
+    if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx.state === 'suspended') {
+        await audioCtx.resume();
+    }
+
+    // 0.01초 무음 재생으로 브라우저 잠금 즉시 해제
+    const buffer = audioCtx.createBuffer(1, 1, 22050);
+    const source = audioCtx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(audioCtx.destination);
+    source.start(0);
+}
+
 
         function playVibrationSound() {
     if (!audioCtx) return;
@@ -575,7 +583,7 @@
 
 async function loadQuizData(retryCount = 0) {
     if (isQuizLoading && retryCount === 0) return;
-    if (retryCount === 0) unlockAudio(); 
+    if (retryCount === 0) await unlockAudio(); 
     isQuizLoading = true;
 
     pageTitle.textContent = '오늘의 상식 퀴즈';
