@@ -201,8 +201,7 @@ function extractJsonFromText(rawText) {
 }
 
 const geminiClient = axios.create({
-    headers: { 'Content-Type': 'application/json' },
-    timeout: (worker.name === 'WORKER-3' && topic === '한글 맞춤법') ? 35000 : 95000
+    headers: { 'Content-Type': 'application/json' }
 });
 
 // ==========================================
@@ -215,7 +214,8 @@ async function postWithRetry(url, payload, apiKey, worker, maxRetries = 2) {
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
         try {
             return await geminiClient.post(url, payload, {
-                headers: { 'x-goog-api-key': apiKey }
+                headers: { 'x-goog-api-key': apiKey },
+                timeout: (worker.name === 'WORKER-3' && payload.tools) ? 35000 : 95000
             });
         } catch (err) {
             const status = err.response?.status;
