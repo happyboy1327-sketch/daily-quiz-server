@@ -372,31 +372,42 @@ const EMERGENCY_WORKER = WORKERS.find(
     w => w.name === 'WORKER-3' && w.apiKey
 );
 
+function pickTopics(allTopics, count = 5, recentTopics = []) {
+    const recentSet = new Set(recentTopics);
+    const unseen = allTopics.filter(t => !recentSet.has(t));
+    const pool = unseen.length >= count ? unseen : [...allTopics];
+
+    const copy = [...pool];
+    for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+    }
+    return copy.slice(0, count);
+}
+
 async function runSequentialQuizGeneration(topics, primaryWorkers, emergencyWorker) {
     const results = [];
 
     for (let i = 0; i < topics.length; i++) {
         const topic = topics[i];
-        
-        let worker;
-        if (topic === '한글 맞춤법') {
-            worker = emergencyWorker;
-        } else {
-            worker = primaryWorkers.length > 0
-                ? primaryWorkers[i % primaryWorkers.length]
-                : emergencyWorker;
-        }
+
+        let worker =
+            topic === '한글 맞춤법' && emergencyWorker
+                ? emergencyWorker
+                : (primaryWorkers.length > 0
+                    ? primaryWorkers[i % primaryWorkers.length]
+                    : emergencyWorker);
 
         if (!worker) {
             console.error('[순차 생성] 사용 가능한 워커가 없습니다.');
-            continue; 
+            continue;
         }
 
         let result = await generateSingleQuiz(topic, worker);
 
         if (!result && emergencyWorker && worker.name !== emergencyWorker.name) {
             console.warn(`[${worker.name}] ${topic} 실패 -> 3초 후 ${emergencyWorker.name} 순차 재시도`);
-            await sleep(3000); // 기존 300ms를 로그에 맞춰 3000ms로 수정 가능
+            await sleep(3000);
             result = await generateSingleQuiz(topic, emergencyWorker);
         }
 
@@ -459,9 +470,12 @@ app.use(express.json());
 
 app.post('/api/gemma/quiz', async (req, res) => {
     try {
-        const shuffledTopics = [...ALL_TOPICS]
-            .sort(() => Math.random() - 0.5)
-            .slice(0, 5);
+        const recentTopics = Array.isArray(req.body?.history)
+            ? req.body.history.map(h => h?.topic).filter(Boolean).slice(-10)
+            : [];
+
+        const shuffledTopics = pickTopics(ALL_TOPICS, 5, recentTopics);
+        console.log('[선택된 주제]', shuffledTopics);
 
         MASTER_QUIZ_DATA = [];
 
@@ -500,7 +514,6 @@ app.post('/api/gemma/quiz', async (req, res) => {
         });
     }
 });
-
 // ==========================================
 // 10. 정답 확인 API
 // ==========================================
