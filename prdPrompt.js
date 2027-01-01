@@ -50,7 +50,9 @@ ${koreanSpellingRule}
         thinkingLevel: 'minimal'
       },
       temperature: 0.21,
-      topP: 0.5
+      topP: 0.5,
+      frequencyPenalty: 0.5,
+      presencePenalty: 0.3
     }
   };
   if (isKoreanSpelling) {
