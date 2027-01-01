@@ -51,8 +51,8 @@ ${koreanSpellingRule}
       },
       temperature: 0.21,
       topP: 0.5,
-      frequencyPenalty: 0.5,
-      presencePenalty: 0.3
+      frequency_penalty: 0.5,
+      presence_penalty: 0.3
     }
   };
   if (isKoreanSpelling) {
