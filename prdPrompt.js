@@ -1,7 +1,9 @@
 function createQuizPayload(topic) {
   const isKoreanSpelling = topic === '한글 맞춤법';
 
-  const systemPrompt = isKoreanSpelling? `API 응답의 출력은 제시된 JSON OUTPUT에 따른 JSON 객체 하나만 허용한다. 확실하게 검증된 사실만 출제하라.` : `API 응답의 출력은 제시된 JSON OUTPUT에 따른 JSON 객체 하나만 허용한다. 오탈자를 절대로 넣지 말고, 확실하게 검증된 문법과 단어, 문장만 출제하라.`;
+  const systemPrompt = isKoreanSpelling
+    ? `API 응답의 출력은 제시된 JSON OUTPUT에 따른 JSON 객체 하나만 허용한다. 확실하게 검증된 사실만 출제하라.` 
+    : `API 응답의 출력은 제시된 JSON OUTPUT에 따른 JSON 객체 하나만 허용한다. 오탈자를 절대로 넣지 말고, 확실하게 검증된 문법과 단어, 문장만 출제하라.`;
 
   // '한글 맞춤법' 주제일 때만 적용할 전용 규칙
   const koreanSpellingRule = topic === '한글 맞춤법' ? `
