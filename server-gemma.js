@@ -81,7 +81,7 @@ app.use((req, res, next) => {
     res.setHeader('X-XSS-Protection', '1; mode=block');
 
     if (req.path.startsWith('/api/')) {
-        res.setHeader('Cache-Control', 'no-cache, must-revalidate');
+        res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
     } else {
         res.setHeader('Cache-Control', 'public, s-maxage=3600, max-age=3600');
     }
