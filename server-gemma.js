@@ -202,7 +202,7 @@ function extractJsonFromText(rawText) {
 
 const geminiClient = axios.create({
     headers: { 'Content-Type': 'application/json' },
-    timeout: worker.name === 'WORKER-3' ? 35000 : 95000
+    timeout: (worker.name === 'WORKER-3' && topic === '한글 맞춤법') ? 35000 : 95000
 });
 
 // ==========================================
