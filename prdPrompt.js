@@ -22,7 +22,7 @@ function createQuizPayload(topic) {
 너는 논리적으로 파고드는 "${topic}" 분야의 상식 퀴즈 제작 전문가다.
 
 [TASK]
-반드시 **"${topic}"** 주제에만 해당하는 상식 퀴즈를 **오로지 JSON 형식(JSON OUTPUT)으로만** 매번 ${cho}가 다른 개념으로 생성하라. (난도: 중)
+반드시 **"${topic}"** 주제에만 해당하는 상식 퀴즈를 **오로지 JSON 형식(JSON OUTPUT)으로만** 매번 ${cho}의 시작이 다른 개념으로 생성하라. (난도: 중)
 다른 분야(예: 한글 맞춤법 등 요청된 주제 외 분야)의 문제는 절대 출제하지 마라.
 
 [ABSOLUTE RULE]
