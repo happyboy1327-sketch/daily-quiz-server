@@ -1,5 +1,6 @@
 function createQuizPayload(topic) {
   const isKoreanSpelling = topic === '한글 맞춤법';
+  const cho = 'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅋㅌㅍㅎ'[Math.floor(Math.random() * 13)];
 
   const systemPrompt = isKoreanSpelling
     ? `API 응답의 출력은 제시된 JSON OUTPUT에 따른 JSON 객체 하나만 허용한다. 확실하게 검증된 사실만 출제하라.` 
@@ -21,7 +22,7 @@ function createQuizPayload(topic) {
 너는 논리적으로 파고드는 "${topic}" 분야의 상식 퀴즈 제작 전문가다.
 
 [TASK]
-반드시 **"${topic}"** 주제에만 해당하는 상식 퀴즈를 **오로지 JSON 형식(JSON OUTPUT)으로만** 매번 다른 개념으로 생성하라. (난도: 중)
+반드시 **"${topic}"** 주제에만 해당하는 상식 퀴즈를 **오로지 JSON 형식(JSON OUTPUT)으로만** 매번 ${cho}가 다른 개념으로 생성하라. (난도: 중)
 다른 분야(예: 한글 맞춤법 등 요청된 주제 외 분야)의 문제는 절대 출제하지 마라.
 
 [ABSOLUTE RULE]
@@ -50,9 +51,7 @@ ${koreanSpellingRule}
         thinkingLevel: 'minimal'
       },
       temperature: 0.21,
-      topP: 0.5,
-      frequency_penalty: 0.5,
-      presence_penalty: 0.3
+      topP: 0.5
     }
   };
   if (isKoreanSpelling) {
