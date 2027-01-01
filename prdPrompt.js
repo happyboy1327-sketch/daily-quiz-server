@@ -47,7 +47,7 @@ function createQuizPayload(topic) {
 너는 논리적으로 파고드는 "${topic}" 분야의 상식 퀴즈 제작 전문가다.
 
 [TASK]
-반드시 **"${topic}"** 주제에만 해당하는 상식 퀴즈를 **오로지 JSON 형식(JSON OUTPUT)으로만** 매번 ${cho}의 시작이 다른 개념으로 생성하라. (난도: 중)
+반드시 **"${topic}"** 주제에만 해당하는 상식 퀴즈를 **오로지 JSON 형식(JSON OUTPUT)으로만** 추출하고, 가급적 초성 '${cho}'(으)로 시작하는 핵심 개념이나 용어를 우선 선정하되, 적절한 개념이 없다면 다른 자연스러운 개념으로 출제하라. (난도: 중)
 다른 분야(예: 한글 맞춤법 등 요청된 주제 외 분야)의 문제는 절대 출제하지 마라.
 
 [ABSOLUTE RULE]
@@ -75,8 +75,7 @@ ${koreanSpellingRule}
       thinkingConfig: {
         thinkingLevel: 'minimal'
       },
-      temperature: 0.21,
-      topP: 0.5
+      temperature: 0.21
     }
   };
 
