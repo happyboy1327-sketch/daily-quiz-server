@@ -331,25 +331,28 @@ function createSilentAudio() {
 
 const keepAliveAudio = createSilentAudio();
 
-async function unlockAudio() {
-    keepAliveAudio.play().catch(() => {});
-
+async function ensureAudioReady() {
     if (!audioCtx) {
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     }
-    if (audioCtx.state === 'suspended') {
+    if (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted') {
         await audioCtx.resume();
     }
 }
 
-function playVibrationSound() {
+async function unlockAudio() {
+    try {
+        await keepAliveAudio.play();
+    } catch (_) {}
+    await ensureAudioReady();
+}
+
+async function playVibrationSound() {
     keepAliveAudio.pause();
     keepAliveAudio.currentTime = 0;
 
-    if (!audioCtx) return;
-    if (audioCtx.state === 'suspended') {
-        audioCtx.resume();
-    }
+    await ensureAudioReady();
+    if (!audioCtx || audioCtx.state !== 'running') return;
 
     const bursts = [
         { delay: 0, duration: 0.16 },
@@ -393,7 +396,6 @@ function playVibrationSound() {
         rattleOsc.stop(now + duration);
     });
 }
-
         let currentEngine = localStorage.getItem('quiz_engine') || 'mistral';
         let QUIZ_API_URL = QUIZ_ENGINES[currentEngine].quiz;
         let ANSWER_KEY_API_URL = QUIZ_ENGINES[currentEngine].answerKey;
@@ -685,7 +687,7 @@ async function loadQuizData(retryCount = 0) {
         loadingDiv.style.display = 'none';
         currentQuestionIndex = 0;
         score = 0;
-        playVibrationSound();
+        await playVibrationSound();
         displayQuestion();
 
     } catch (error) {
