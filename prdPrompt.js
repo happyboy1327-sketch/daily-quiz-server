@@ -1,6 +1,31 @@
+const { randomInt } = require('node:crypto');
+
+const CHO_LIST = ['ㄱ', 'ㄴ', 'ㄷ', 'ㄹ', 'ㅁ', 'ㅂ', 'ㅅ', 'ㅇ', 'ㅈ', 'ㅋ', 'ㅌ', 'ㅍ', 'ㅎ'];
+let choPool = [];
+let lastCho = '';
+
+// 13개 초성을 겹치지 않게 한 바퀴씩 순환시키는 가장 간단한 함수
+function getNextCho() {
+  if (choPool.length === 0) {
+    choPool = [...CHO_LIST];
+    // 피셔-예이츠 셔플로 무작위 섞기
+    for (let i = choPool.length - 1; i > 0; i--) {
+      const j = randomInt(0, i + 1);
+      [choPool[i], choPool[j]] = [choPool[j], choPool[i]];
+    }
+    // 13개가 다 돌아서 새로 섞었을 때, 직전 라운드 마지막 글자와 첫 글자가 겹치면 자리 교체
+    if (choPool[choPool.length - 1] === lastCho) {
+      [choPool[0], choPool[choPool.length - 1]] = [choPool[choPool.length - 1], choPool[0]];
+    }
+  }
+
+  lastCho = choPool.pop();
+  return lastCho;
+}
+
 function createQuizPayload(topic) {
   const isKoreanSpelling = topic === '한글 맞춤법';
-  const cho = 'ㄱㄴㄷㄹㅁㅂㅅㅇㅈㅋㅌㅍㅎ'[Math.floor(Math.random() * 13)];
+  const cho = getNextCho();
 
   const systemPrompt = isKoreanSpelling
     ? `API 응답의 출력은 제시된 JSON OUTPUT에 따른 JSON 객체 하나만 허용한다. 확실하게 검증된 사실만 출제하라.` 
@@ -38,7 +63,7 @@ ${koreanSpellingRule}
 { "t": "${topic}", "cps": "출제할 핵심 내용 요약", "qu": "질문", "ch": ["보기1", "보기2", "보기3", "보기4"], "anx": 2, "atx": "보기3", "exl": "해설 [출처: ...]" }
 `;
 
-  return {
+  const payload = {
     systemInstruction: {
       parts: [{ text: systemPrompt }]
     },
@@ -54,6 +79,7 @@ ${koreanSpellingRule}
       topP: 0.5
     }
   };
+
   if (isKoreanSpelling) {
     payload.tools = [{ googleSearch: {} }];
   }
