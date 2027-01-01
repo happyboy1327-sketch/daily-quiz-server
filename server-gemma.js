@@ -242,7 +242,7 @@ async function postWithRetry(url, payload, apiKey, worker, maxRetries = 2) {
                 payloadBytes: Buffer.byteLength(JSON.stringify(payload), 'utf8')
             });
 
-            if ((status === 429 || status >= 500) && attempt < maxRetries && worker.name !== 'WORKER-3') {
+            if ((status === 429 || status >= 500) && attempt < maxRetries) {
                 const delay = 6700 * Math.pow(2, attempt) + Math.random() * 600;
                 console.warn(`[${worker.name}] ${delay / 1000}초 후 재시도 (${attempt + 1}/${maxRetries})`);
                 await sleep(delay);
