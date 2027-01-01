@@ -1,7 +1,7 @@
 function createQuizPayload(topic) {
   const isKoreanSpelling = topic === '한글 맞춤법';
 
-  const systemPrompt = `API 응답의 출력은 제시된 JSON OUTPUT에 따른 JSON 객체 하나만 허용한다. 확실하게 검증된 사실만 출제하라.`;
+  const systemPrompt = isKoreanSpelling? `API 응답의 출력은 제시된 JSON OUTPUT에 따른 JSON 객체 하나만 허용한다. 확실하게 검증된 사실만 출제하라.` : `API 응답의 출력은 제시된 JSON OUTPUT에 따른 JSON 객체 하나만 허용한다. 오탈자를 절대로 넣지 말고, 확실하게 검증된 문법과 단어, 문장만 출제하라.`;
 
   // '한글 맞춤법' 주제일 때만 적용할 전용 규칙
   const koreanSpellingRule = topic === '한글 맞춤법' ? `
@@ -11,12 +11,12 @@ function createQuizPayload(topic) {
 • 형태에 관한 것 (제14~40항)
 • 띄어쓰기 (제41~50항)
 • 구별하여 적어야 하는 말들 (**제57항, 띄어쓰기나 사이시옷 규정이 절대로 아님**)
-6. 제57항 출제 시 실제로 해당 조항에 명시된 단어의 한자어 어원과 실제 문맥상 의미를 대조하고(57항에 없는 단어는 금지), 의미에 맞는 표기를 검증할 것. 
-단순히 발음이나 유사한 단어만으로 정답을 결정하지 말 것.` : '';
+6. 실제로 해당 조항에 명시된 단어의 한자어 어원과 실제 문맥상 의미를 대조하고, 의미에 맞는 표기를 검증할 것. 
+단순히 발음이나 유사한 단어만으로 정답을 결정하지 말고, 고의로 만든 오탈자는 절대 금물.` : '';
 
   const promptText = `
 [ROLE]
-너는 "${topic}" 분야의 상식 퀴즈 제작 전문가다.
+너는 논리적으로 파고드는 "${topic}" 분야의 상식 퀴즈 제작 전문가다.
 
 [TASK]
 반드시 **"${topic}"** 주제에만 해당하는 상식 퀴즈를 **오로지 JSON 형식(JSON OUTPUT)으로만** 매번 다른 개념으로 생성하라. (난도: 중)
