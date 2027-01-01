@@ -118,7 +118,7 @@ function cosineSimilarityMap(vecA, vecB) {
     return (normA === 0 || normB === 0) ? 0 : dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
 }
 
-function validateChoicesSimilarity(choices, threshold = 0.92, topic = '') {
+function validateChoicesSimilarity(choices, threshold = 0.89, topic = '') {
     const normalizedList = choices.map(normalizeText);
     // 1. 공백/대소문자 제외하고 완전히 동일한 보기는 무조건 차단
     if (new Set(normalizedList).size !== choices.length) return false;
@@ -334,7 +334,7 @@ async function generateSingleQuiz(topic, worker, onFailure) {
         ) {
             throw new Error('퀴즈 데이터 검증 실패');
         }
-        if (!validateChoicesSimilarity(parsed.ch, 0.92, topic)) {
+        if (!validateChoicesSimilarity(parsed.ch, 0.89, topic)) {
             throw new Error('선택지(ch) 벡터 유사도 검증 실패');
         }
 
