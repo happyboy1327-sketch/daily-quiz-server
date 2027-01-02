@@ -215,7 +215,7 @@ async function postWithRetry(url, payload, apiKey, worker, maxRetries = 2) {
         try {
             return await geminiClient.post(url, payload, {
                 headers: { 'x-goog-api-key': apiKey },
-                timeout: (worker.name === 'WORKER-3' && payload.tools) ? 35000 : 95000
+                timeout: (worker.name === 'WORKER-3' && payload.tools) ? 44000 : 95000
             });
         } catch (err) {
             const status = err.response?.status;
