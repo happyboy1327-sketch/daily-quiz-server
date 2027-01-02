@@ -406,14 +406,14 @@ async function runSequentialQuizGeneration(topics, primaryWorkers, emergencyWork
         let { quiz, status } = await generateSingleQuiz(topic, worker);
 
         // 한글 맞춤법은 WORKER-3 전용, 503일 때만 WORKER-3로 1회 추가 재시도
-        if (!quiz && topic === '한글 맞춤법' && status === 503 && emergencyWorker) {
+        if (!quiz && (topic === '한글 맞춤법') && (status === 503) && emergencyWorker) {
             console.warn(`[${emergencyWorker.name}] ${topic} 503 -> 3초 후 ${emergencyWorker.name} 추가 재시도`);
             await sleep(3000);
             ({ quiz, status } = await generateSingleQuiz(topic, emergencyWorker));
         }
 
         // 다른 주제는 기존처럼 실패 시 EMERGENCY_WORKER로 1회 재시도
-        if (!quiz && topic !== '한글 맞춤법' && emergencyWorker && worker.name !== emergencyWorker.name) {
+        if (!quiz && (topic !== '한글 맞춤법') && emergencyWorker && (worker.name !== emergencyWorker.name)) {
             console.warn(`[${worker.name}] ${topic} 실패 -> 3초 후 ${emergencyWorker.name} 순차 재시도`);
             await sleep(3000);
             ({ quiz, status } = await generateSingleQuiz(topic, emergencyWorker));
