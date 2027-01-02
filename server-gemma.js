@@ -262,7 +262,7 @@ async function generateSingleQuiz(topic, worker, onFailure) {
     if (!worker.apiKey) {
         console.error(`[${worker.name}] API 키 미설정`);
         onFailure?.(new Error('API 키 미설정'));
-        return null;
+        return { quiz: null, status: null };
     }
 
     const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com';
@@ -301,10 +301,6 @@ async function generateSingleQuiz(topic, worker, onFailure) {
             throw new Error('텍스트 응답이 없습니다.');
         }
 
-        console.log(
-            `[${worker.name}] parts=${parts.length}, textParts=${textParts.length}, finishReason=${candidate?.finishReason}`
-        );
-
         let parsed = null;
         for (let i = textParts.length - 1; i >= 0; i--) {
             try {
@@ -316,10 +312,6 @@ async function generateSingleQuiz(topic, worker, onFailure) {
         }
 
         if (!parsed) {
-            console.error(
-                `[${worker.name}] 모든 파트에서 JSON 추출 실패`,
-                textParts.map(t => t.slice(0, 220))
-            );
             throw new Error('JSON 추출 실패');
         }
 
@@ -341,27 +333,27 @@ async function generateSingleQuiz(topic, worker, onFailure) {
         console.log(`[${worker.name}] [SUCCESS] ${topic} 생성 완료`);
 
         return {
-            topic,
-            question: parsed.qu,
-            choices: parsed.ch,
-            correctAnswerIndex: parsed.anx,
-            correctAnswerText: parsed.atx || parsed.ch[parsed.anx],
-            explanation: parsed.exl
+            quiz: {
+                topic,
+                question: parsed.qu,
+                choices: parsed.ch,
+                correctAnswerIndex: parsed.anx,
+                correctAnswerText: parsed.atx || parsed.ch[parsed.anx],
+                explanation: parsed.exl
+            },
+            status: response.status
         };
     } catch (err) {
+        const status = err.response?.status ?? null;
         console.error(`[${worker.name}] [FAILED - ${topic}]`, {
-            status: err.response?.status,
+            status,
             message: err.message,
             data: err.response?.data
         });
         onFailure?.(err);
-        return null;
+        return { quiz: null, status };
     }
 }
-
-// ==========================================
-// 6. 순차 생성
-// ==========================================
 
 const STEP_DELAY_MS = 18800;
 
@@ -384,6 +376,59 @@ function pickTopics(allTopics, count = 5, recentTopics = []) {
     }
     return copy.slice(0, count);
 }
+
+async function runSequentialQuizGeneration(topics, primaryWorkers, emergencyWorker) {
+    const results = [];
+
+    for (let i = 0; i < topics.length; i++) {
+        const topic = topics[i];
+
+        const worker =
+            topic === '한글 맞춤법' && emergencyWorker
+                ? emergencyWorker
+                : (primaryWorkers.length > 0
+                    ? primaryWorkers[i % primaryWorkers.length]
+                    : emergencyWorker);
+
+        if (!worker) {
+            console.error('[순차 생성] 사용 가능한 워커가 없습니다.');
+            continue;
+        }
+
+        let { quiz, status } = await generateSingleQuiz(topic, worker);
+
+        // 한글 맞춤법은 WORKER-3 전용, 503일 때만 WORKER-3로 1회 추가 재시도
+        if (!quiz && topic === '한글 맞춤법' && status === 503 && emergencyWorker) {
+            console.warn(`[${emergencyWorker.name}] ${topic} 503 -> 3초 후 ${emergencyWorker.name} 추가 재시도`);
+            await sleep(3000);
+            ({ quiz, status } = await generateSingleQuiz(topic, emergencyWorker));
+        }
+
+        // 다른 주제는 기존처럼 실패 시 EMERGENCY_WORKER로 1회 재시도
+        if (!quiz && topic !== '한글 맞춤법' && emergencyWorker && worker.name !== emergencyWorker.name) {
+            console.warn(`[${worker.name}] ${topic} 실패 -> 3초 후 ${emergencyWorker.name} 순차 재시도`);
+            await sleep(3000);
+            ({ quiz, status } = await generateSingleQuiz(topic, emergencyWorker));
+        }
+
+        if (quiz) {
+            results.push(quiz);
+        } else {
+            console.error(`[순차 생성] ${topic} 최종 실패`);
+        }
+
+        if (i < topics.length - 1) {
+            await sleep(STEP_DELAY_MS);
+        }
+    }
+
+    return results;
+}
+// ==========================================
+// 6. 순차 생성
+// ==========================================
+
+/*
 
 async function runSequentialQuizGeneration(topics, primaryWorkers, emergencyWorker) {
     const results = [];
@@ -423,7 +468,7 @@ async function runSequentialQuizGeneration(topics, primaryWorkers, emergencyWork
     }
 
     return results;
-}
+}*/
 
 // ==========================================
 // 7. 주제 설정
