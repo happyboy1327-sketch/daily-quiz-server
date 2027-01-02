@@ -80,7 +80,7 @@ ${koreanSpellingRule}
   };
 
   if (isKoreanSpelling) {
-    payload.tools = [{ googleSearch: {} }];
+    payload.tools = [{ google_search: {} }];
   }
 
   return payload;
