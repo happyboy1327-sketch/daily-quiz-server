@@ -312,6 +312,10 @@ async function generateSingleQuiz(topic, worker, onFailure) {
         }
 
         if (!parsed) {
+            console.error(
+                `[${worker.name}] 모든 파트에서 JSON 추출 실패`,
+                textParts.map(t => t.slice(0, 220))
+            );
             throw new Error('JSON 추출 실패');
         }
 
@@ -329,6 +333,10 @@ async function generateSingleQuiz(topic, worker, onFailure) {
         if (!validateChoicesSimilarity(parsed.ch, 0.89, topic)) {
             throw new Error('선택지(ch) 벡터 유사도 검증 실패');
         }
+        
+        console.log(
+            `[${worker.name}] parts=${parts.length}, textParts=${textParts.length}, finishReason=${candidate?.finishReason}`
+        );
 
         console.log(`[${worker.name}] [SUCCESS] ${topic} 생성 완료`);
 
